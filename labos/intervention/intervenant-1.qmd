@@ -136,7 +136,7 @@ et le personnel sur les nouvelles technologies.
 
 - Antivirus, mises à jour, séparation des réseaux, sauvegarde immuable, pare-feu de nouvelle génération.
 - L'erreur humaine est impossible à supprimer.
-- Utilisation du MFA partout.
+- Utilisation du MFA partout (sauf Intranet par exemple)
 - Informer les utilisateurs-trices, les former, les faire remonter l'information.
 - Appeler à l'aide et utiliser les services offerts (NCSC, SWITCH, partenaires, police).
 - Prévoir une procédure de crise qui inclut la direction et pas seulement le SI, et qui tient compte de l'ampleur de l'attaque et de la période.
@@ -219,6 +219,15 @@ illustre : l'utilisateur qui télécharge le malware n'est pas un utilisateur
 mal formé, il fait une chose qui lui paraît normale dans un contexte où le
 logiciel est cher.
 
+Non, je ne vois pas de contradiction ici
+   - l'erreur humaine est impossible à supprimer totalement et former les utilisateurs
+     ne suffit pas: c'est pour cela qu'il faut des contrôles, des tests de sécurité, etc
+   - on peut ajouter que ce qui aurait évité le problème aurait été que l'utilisateur
+     ait informé / changé son mot de passe, par exemple: sur ce point l'utilisateur est
+     mal formé (il peut être impossible de le convaincre de ne pas télécharger des
+     logiciels piratés, vous avez raison, mais on peut le former sur d'autres
+     aspects)
+
 **La tension entre sécurité et continuité.** L'école ne pouvait se permettre de
 manquer une reprise d'année, ce qui l'obligeait à sécuriser les anciens comme
 les nouveaux comptes. Réinstaller tous les systèmes est la mesure la plus
@@ -226,8 +235,18 @@ sûre et la plus coûteuse. Les mesures correctives proposées ici vont dans le
 sens inverse : limiter la surface plutôt que reconstruire. Il y a là un arbitrage
 que le cas ne tranche pas.
 
+Il y avait quand même un pari, qui s'est révelé correct, que les backups contenaient une
+version non vérolée d'Active Directory, et le blocage des comptes systèmes/machines et
+le changement de tous les mots de passe ont marché.  Il y a eu certes aussi une limitation
+de la surface d'attaque mais également une reconstruction partielle.
+
 **La contrainte du comportement.** Une partie des mesures proposées (bandeau
 d'avertissement, restriction géographique du VPN, droits admin retirés) revient à
 contraindre le comportement de l'utilisateur plutôt qu'à le comprendre. La
 restriction géographique du VPN a d'ailleurs été abandonnée en cours de route,
 ce qui suggère qu'elle gênait plus qu'elle ne protégeait.
+
+Une autre façon de voir ça est une restriction de la surface d'attaque.
+
+L'élément principal semble être que la HE-Arc n'était pas préparée. L'est-elle aujourd'hui?
+
