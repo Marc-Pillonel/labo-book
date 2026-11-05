@@ -30,6 +30,7 @@ labo-book/
 │   ├── chapitre-01/             # activités 1 à 9 (introduction)
 │   ├── chapitre-02/             # activités 10 et 11 (conception en entreprise)
 │   ├── chapitre-03/             # activité 12 (MCSR) + src/ (diagrammes)
+│   ├── chapitre-04/             # centralisation des logs (stack d'observabilité)
 │   └── intervention/            # compte rendu d'intervention
 ├── .github/workflows/publish.yml  # CI : render + deploy
 └── README.md

@@ -47,6 +47,55 @@ $enable-shadows: false;
   font-weight: 600;
 }
 
+// Sommaire « Sur cette page » : ancré au bord droit, sous la navbar fixe
+@media (min-width: 992px) {
+  body.docked {
+    --toc-width: clamp(11rem, 15vw, 15rem);
+  }
+
+  // Corps : occupe tout l'espace entre la sidebar gauche et le sommaire
+  body.docked .page-columns {
+    grid-template-columns:
+      [screen-start] 1.5em
+      [screen-start-inset page-start] minmax(50px, 100px)
+      [page-start-inset] 50px
+      [body-start-outset] 50px
+      [body-start] 1.5em
+      [body-content-start] minmax(0, 1fr)
+      [body-content-end] 1.5em
+      [body-end] 0
+      [body-end-outset] var(--toc-width)
+      [page-end-inset] 0
+      [page-end] 0
+      [screen-end-inset] 1.5em
+      [screen-end];
+  }
+
+  body.docked #quarto-margin-sidebar {
+    grid-column: body-end / screen-end-inset;
+    justify-self: end;
+    position: sticky;
+    width: var(--toc-width);
+    top: 5rem;
+    max-height: calc(100vh - 6rem);
+  }
+}
+
+// Écrans étroits : sommaire masqué, corps sur toute la largeur
+@media (max-width: 991.98px) {
+  body.docked .page-columns {
+    grid-template-columns:
+      [screen-start] 1.5em
+      [screen-start-inset page-start page-start-inset body-start-outset body-start body-content-start] minmax(0, 1fr)
+      [body-content-end body-end body-end-outset page-end-inset page-end screen-end-inset] 1.5em
+      [screen-end];
+  }
+
+  #quarto-margin-sidebar {
+    display: none;
+  }
+}
+
 // Titres de sections (chapitres) dans la barre latérale
 .sidebar li.sidebar-item-section .menu-text {
   text-transform: uppercase;

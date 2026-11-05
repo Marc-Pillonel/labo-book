@@ -43,6 +43,8 @@ website:
       - section: "Chapitre 3"
         contents:
           - labos/chapitre-03/activite-12.qmd
+      - section: "Chapitre 4"
+        contents: labos/chapitre-04/*
       - section: "Interventions"
         contents: labos/intervention/*
 

@@ -1,0 +1,351 @@
+---
+title: "Centralisation des logs : architecture cible"
+subtitle: "Devoir étape 02 : stack d'observabilité"
+date: "4 novembre 2026"
+format: html
+lang: fr
+---
+
+**Binôme :** `Manu Vieira Rochat` / `Erwan Bayn` /`Marc Pillonel`
+
+## Objectifs
+
+1. Cohérence : obtenir, pour toutes les applications, la route, le code HTTP exact et la latence, sans instrumenter chaque application, Juice Shop compris.
+2. Contrainte : ne pas modifier le code de Juice Shop et traiter ce cas comme un cas générique « tiers / legacy / fournisseur ».
+3. Exposition : mettre HTTPS et authentification devant tout, y compris Juice Shop, cAdvisor, Loki et Alloy, sans une configuration différente par application.
+4. Intégrité : garantir que seul Alloy écrit dans Loki, alors qu'à l'étape 2 le port `127.0.0.1:3100` accepte une écriture anonyme.
+5. CIA : traiter la confidentialité (minimisation, accès), l'intégrité (seconde copie) et la disponibilité (alertes, rétention).
+
+Nous partons du stack `stack-02` : six services, deux réseaux, chaque application sécurisée avec ce qu'elle sait faire. Le livrable est un schéma de la cible et une justification reliée aux quatre constats du cours.
+
+## Identification des métiers pertinents
+
+| Métier | Ce qu'il fait des logs | Ce que l'architecture lui apporte |
+|---|---|---|
+| **SRE / ingénieur observabilité et DevOps** | Corrèle logs et métriques, cherche une régression par route et par code, déploie, gère TLS, secrets, certificats et montées de version | Un schéma unique `app` / `route` / `status` / `duration_ms`, un seul pipeline, des panneaux identiques. Une route et un certificat par application au lieu de six mécanismes, socket Podman retiré du collecteur |
+| **Analyste SOC / sécurité** | Détecte brute-force, scans, accès anormaux | Les `401` sont comptés au proxy : le brute-force sur Juice Shop devient visible. La copie WORM rend la falsification détectable |
+| **Développeur / propriétaire d'application** (dont legacy et tiers) | Diagnostique une erreur sans accès à la production | La télémétrie est produite sans toucher au code. Le cas « application non modifiable » est traité par le chemin, pas par l'application |
+| **Support / exploitation** | Répond à « quelle requête a échoué, quand, pour qui ? » | Une recherche unique par application, route et statut, au lieu de six formats et six interfaces |
+| **DPO / juriste conformité** (nLPD, RGPD) | Vérifie minimisation, finalité, durée de conservation, accès | `remote_addr` et `uname` masqués ou hachés à la collecte, rétention de 30 jours justifiée, accès nominatif tracé au proxy |
+| **Architecte / responsable risques** | Arbitre exposition, coût, dépendances, continuité | Séparation des réseaux, limites documentées, point de défaillance unique assumé et mesuré |
+
+## Déroulement
+
+### Le stack de départ
+
+Après une rapide lecture du fichier de configuration `compose.yaml`, nous avons pu remarquer les éléments suivants :
+
+| **Services** | **Port de publication** | **réseaux** |
+|---|---|---|
+| cadvisor | 127.0.0.1:8081 | monitoring |
+| juice-shop | 127.0.0.1:8080 | monitoring |
+| prometheus | 127.0.0.1:9090 | monitoring et logs |
+| loki | 127.0.0.1:3100 | logs |
+| alloy | 127.0.0.1:12345 | logs |
+| grafana | 127.0.0.1:3001 | monitoring et logs |
+
+On remarque aussi que le service `alloy` a une dépendance avec loki.
+
+En termes de vision, nous avons schématisé les services et leur interaction comme suit :
+``` mermaid
+flowchart TD
+    subgraph Targets ["Cibles & Conteneurs"]
+        JS["juice-shop"]
+        CAD["cadvisor"]
+        PODMAN[("Socket Podman")]
+    end
+
+    subgraph Observability ["Stack d'Observabilité"]
+        ALLOY["Grafana Alloy"]
+        LOKI["Loki"]
+        PROM["Prometheus"]
+        GRAF["Grafana"]
+    end
+
+
+    %% SECUTITY / INTEGRITY NOTES
+    subgraph Security ["Sécurité & Accès"]
+        LOKI_AUTH["Loki : auth_enabled: false"]
+        ALLOY_AUTH["Alloy : Interface ouverte"]
+    end
+
+    LOKI -.-> LOKI_AUTH
+    ALLOY -.-> ALLOY_AUTH
+    %% FLUX PULL (METRIQUES)
+    PROM -->|"Scrape /metrics (toutes les 15s)<br/>via HTTPS + CA"| JS
+    PROM -->|"Scrape /metrics"| CAD
+    PROM -->|"Scrape /metrics"| LOKI
+    PROM -->|"Scrape /metrics"| ALLOY
+    PROM -->|"Scrape /metrics"| GRAF
+    PROM -->|"Auto-scrape /metrics<br/>(avec Basic Auth)"| PROM
+    %% FLUX PUSH (LOGS)
+    PODMAN -->|"Découverte conteneurs<br/>+ lecture stdout/stderr"| ALLOY
+    ALLOY -->|"Ajout labels:<br/>container, stream, instance"| ALLOY
+    ALLOY -->|"Pousse via HTTPS<br/>(Vérif. cert. via rootCA.pem)"| LOKI_PUSH["/loki/api/v1/push"]
+    LOKI_PUSH --- LOKI
+    GRAF -->|"Interroge via Datasource<br/>provisionnée"| LOKI
+```
+
+Pour appuyer notre schéma, nous avons lu les fichiers suivants :
+
+- `loki/loki-config.yml` déclare `auth_enabled: false`, Loki expose HTTPS mais n'authentifie rien. Depuis le poste, un `POST` sur `/loki/api/v1/push` répond `204` sans mot de passe (documenté slide 13, non retesté).
+- `alloy/config.alloy` découvre les conteneurs par `unix:///var/run/podman/podman.sock`. `compose.yaml` monte ce socket en `:ro`. Un montage read-only sur un socket Unix n'empêche pas `connect()` : l'API complète reste pilotable.
+- `compose.yaml` lance cAdvisor en `privileged: true`, `pid: host`, `cgroup: host` et `--http_auth_file` ne protège que l'interface, `/metrics` et l'API REST restent ouverts.
+- `securite/init-secrets.sh` applique `chmod 644` sur les secrets, le README fait de même sur les certificats. La clé privée TLS est lisible par tout compte local.
+- Juice Shop est servi en HTTP sans authentification (`127.0.0.1:8080`), et ne journalise aucune requête HTTP (ni accès, ni login réussi ou raté).
+- Prometheus et Grafana ont chacun leur mécanisme : `web-config.yml` avec bcrypt, variables `GF_SERVER_*`, et des identifiants lus depuis des fichiers par `datasources.yml` et `prometheus.yml`.
+
+### Ce que montre l'étape 2
+
+Déploiement selon le README : arrêt de l'étape 1, nouveau certificat `mkcert` incluant `loki` et `alloy`, reprise des comptes, `podman compose up -d`, attente du `ready` de Loki (une à deux minutes).
+
+Requêtes LogQL testées dans Grafana Explore :
+
+```logql
+# lignes par conteneur et par niveau
+sum by (container, detected_level) (count_over_time({container=~".+"} [5m]))
+
+# logins ratés sur Grafana
+sum(count_over_time({container="grafana"} | logfmt | path="/login" | status="401" [5m]))
+
+# requêtes de données par compte Grafana
+sum by (uname) (count_over_time({container="grafana"} | logfmt | uname!="" [5m]))
+```
+
+Deux constats:
+
+1. Les formats diffèrent : Juice Shop écrit du texte libre (`info: Server listening on port 3000`), Grafana et Prometheus du logfmt, cAdvisor du glog (`I1017 …`), que Loki classe en `detected_level=unknown`.
+2. Les logins ratés de Juice Shop sont introuvables : l'application n'émet aucune ligne par requête, seuls ses compteurs `4XX` existent côté métriques.
+
+### La cible
+
+Trois déplacements structurent la cible :
+
+1. Un seul point d'entrée : Traefik publie `443`, termine TLS, applique `forward-auth` via Authelia et journalise chaque requête.
+2. Une seule convention de télémétrie : les logs d'accès et les métriques par route sont produits au proxy, puis normalisés par Alloy vers `app` / `route` / `status` / `duration_ms`.
+3. Un seul chemin d'écriture : Alloy est le seul porteur d'un certificat client, il écrit via la passerelle Traefik, seule à joindre Loki sur `obs-write`, et Loki active les tenants.
+
+Arbitrages retenus : `forward-auth` plutôt que l'OIDC configuré dans chaque application (c'est de la configuration applicative, donc exactement ce que le constat reproche). Retrait du socket Podman plutôt que filtrage (un filtre devant le socket ajoute un composant et laisse les logs lisibles). Routes mTLS/SSO de Traefik et `auth_enabled` plutôt qu'un mot de passe basique devant Loki (Loki ne le fait pas nativement, et Traefik est déjà la passerelle). La copie WORM est décrite et chiffrée, pas déployée.
+
+Vérifié sur le stack : les permissions (`stat`), la présence de `auth_enabled: false`, les montages du socket, les options de cAdvisor, les jobs Prometheus et les datasources Grafana. Non vérifié : l'écriture anonyme en `204` n'a pas été retestée, l'API Podman n'a pas été sollicitée en écriture pour ne pas reproduire une attaque sur la machine de TP. Tout ce qui relève de la cible (Traefik, Authelia, mTLS, WORM, alertes) reste à implémenter et n'est donc pas mesuré.
+
+## Résultats
+
+### Schéma cible
+
+```mermaid
+flowchart TD
+  B(["Navigateur<br/>poste étudiant"])
+
+  subgraph EDGE["edge — plan de contrôle — seul port publié : 443"]
+    T["Traefik<br/>TLS · forward-auth"]
+    AU["Authelia<br/>SSO · MFA"]
+  end
+
+  subgraph APPS["applications — aucun port publié"]
+    J["juice-shop<br/>code inchangé"]
+    G["Grafana"]
+    P["Prometheus"]
+    C["cAdvisor<br/>non privilégié"]
+    UI["Alloy UI"]
+  end
+
+  subgraph OBS["observabilité — réseaux séparés"]
+    AL["Alloy<br/>seul écrivain"]
+    LK["Loki<br/>auth + tenant"]
+    W["Copie WORM<br/>append-only"]
+  end
+
+  H["Hôte<br/>journald · access.log"]
+
+  B -->|"443"| T
+  T <-->|"forward-auth"| AU
+  T -->|"app-juice-shop"| J
+  T -->|"app-grafana"| G
+  T -->|"app-prometheus"| P
+  T -->|"app-cadvisor"| C
+  T -->|"app-alloy"| UI
+  T -->|"push · lecture / SSO · route /loki-metrics"| LK
+  G -->|"obs-read"| T
+  H -->|"journald / fichier"| AL
+  AL -->|"mTLS"| T
+  AL -->|"archive"| W
+  P -->|"scrape"| G
+  P -->|"scrape"| AL
+  P -->|"scrape"| C
+  P -->|"scrape"| T
+```
+
+On constate que Traefik est la seule passerelle vers Loki :
+
+- écriture en mTLS pour Alloy
+- lecture derrière le SSO pour Grafana
+- route dédiée `/loki-metrics` pour le scrape Prometheus.
+
+Donc chaque application est sur un réseau `app-<nom>` qui ne contient que Traefik et elle-même, Grafana a en plus `scrape` et `obs-read`.
+
+Du coup, on distingue deux écarts avec l'étape 2 :
+
+1. Un seul port publié (`443`), et plus aucun montage du socket Podman.
+2. Toutes les applications deviennent des cibles internes, sans port publié.
+
+### Composants et réseaux
+
+| Composant | Rôle | Port | Réseau(x) | Secret utilisé |
+|---|---|---|---|---|
+| **Traefik** | TLS, routage, `forward-auth`, logs d'accès, métriques par route. Passerelle Loki (écriture mTLS, lecture SSO, métriques) | `443` (seul publié) | `edge`, `app-*`, `scrape`, `obs-read`, `obs-write` | certificat TLS + CA client |
+| **Authelia** | authentification unique (SSO), MFA, politique d'accès | `9091` interne | `edge` | base utilisateurs + secret de session |
+| **juice-shop** | application cible, code inchangé | `3000` interne | `app-juice-shop` | aucun |
+| **Grafana** | visualisation | `3000` interne | `app-grafana`, `scrape`, `obs-read` | SSO (Traefik) + identifiant Prometheus |
+| **Prometheus** | métriques | `9090` interne | `app-prometheus`, `scrape` | aucun |
+| **cAdvisor** | métriques conteneurs, sans `privileged` | `8080` interne | `app-cadvisor`, `scrape` | aucun |
+| **Alloy** | seul écrivain de Loki, lit journald et l'`access.log` de Traefik | `12345` interne | `app-alloy`, `scrape` | certificat client mTLS |
+| **Loki** | stockage des logs | `3100` interne | `obs-write` | TLS serveur |
+| **Copie WORM** | preuve non modifiable | sortant | `obs-export` (sortie) | identifiant append-only |
+
+Les réseaux restent serrés : `edge` (Traefik, Authelia) ne publie que `443`. `app-<nom>` ne contient que Traefik et une seule application (Grafana a aussi `scrape` et `obs-read`. Juice Shop ne joint ni cAdvisor, ni Alloy UI, ni les autres applications). `scrape` (Prometheus, Grafana, Alloy, cAdvisor, Traefik) garde le scrape interne. `obs-read` (Grafana, Traefik) fait lire Loki via la passerelle. `obs-write` (Traefik, Loki) ne contient que la passerelle et la cible : Alloy n'y est pas, il joint Traefik par `app-alloy`, et aucun autre conteneur ne peut atteindre `:3100` sans passer par la route mTLS de Traefik. `obs-export` (Alloy, copie WORM) sort du chemin d'analyse.
+
+Prometheus scrape Traefik (`/metrics`) et la route `/loki-metrics` et il ne joint pas Loki directement. Un réseau ne fait que restreindre la joignabilité : la séparation lecture/écriture est portée par les routes mTLS/SSO de Traefik (§ 4.4), pas par le bridge.
+
+### Les quatre constats
+
+#### 4.1 Cohérence : code HTTP, route et latence pour toutes les applications
+
+Traefik émet un log d'accès JSON par requête, y compris pour Juice Shop :
+
+```json
+{"time":"2026-10-30T14:02:11Z","RouterName":"juice-shop",
+ "RequestPath":"/rest/user/login","DownstreamStatus":401,"Duration":18432000}
+```
+
+Alloy normalise ce JSON vers le schéma unique et le pousse dans Loki. Prometheus expose le même découpage :
+
+```promql
+# code HTTP exact, par application et par route
+sum by (router, code) (rate(traefik_router_requests_total[5m]))
+
+# latence p95, par route
+histogram_quantile(0.95,
+  sum by (router, le) (rate(traefik_router_request_duration_seconds_bucket[5m])))
+```
+
+```logql
+# le panneau qui manquait à l'étape 2
+sum(count_over_time({app="juice-shop"} | json | status="401" [5m]))
+```
+
+Alloy mappe `DownstreamStatus` (nombre) vers `status` (chaîne), d'où les guillemets. Le brute-force sur Juice Shop, invisible à l'étape 2, devient lisible parce que le proxy compte les `401`, sans une ligne de code applicatif. Les logs applicatifs restent collectés pour leur contenu, mais ce n'est plus eux qui portent la convention.
+
+#### 4.2 Contrainte : Juice Shop reste inchangé
+
+Aucune mesure ne touche l'application : elle reste `bkimminich/juice-shop` derrière le proxy. C'est le cas générique « tiers / legacy / fournisseur » : on ne peut pas instrumenter, on instrumente le chemin.
+
+MAIS : l'authentification forte est devant Juice Shop (normalement mais pour l'avoir utilisé il n'y a pas d'authentication forte), l'application garde son propre login. On obtient une double barrière, pas une intégration SSO. Faire mieux demanderait de configurer l'OIDC côté application, donc de la modifier (ce qui n'est encore une fois pas demandé).
+
+#### 4.3 Exposition : HTTPS et authentification pour tout
+
+Avant, les six applications publiaient chacune leur port sur `127.0.0.1` avec ce qu'elles savent faire : Juice Shop en HTTP sans authentification, `/metrics` de cAdvisor ouvert malgré l'auth sur l'interface, Loki avec une écriture ouverte, l'interface d'Alloy ouverte, un secret et une config par application. Après, un seul port (`443`) et une seule politique : tout passe par Traefik en HTTPS, derrière le SSO, l'écriture de Loki réservée à Alloy en mTLS et la lecture derrière le SSO.
+
+L'authentification ne dépend plus de l'application. Une route Traefik sans middleware `forward-auth` est une erreur de revue, pas un oubli d'application.
+
+Le chiffrement interne reste partiel, et nous l'assumons. Traefik termine TLS côté client, puis joint les applications en HTTP sur les réseaux `app-<nom>`. Le critère « HTTPS et authentification pour tout » est donc tenu pour le seul chemin exposé, puisque le navigateur ne parle qu'à `443` en TLS, et pour l'écriture de Loki en mTLS. Il ne l'est pas pour le transport entre Traefik et les applications, qui reste en clair sur un bridge local sans port publié. Le fermer demanderait un certificat et une configuration TLS par application, soit la dispersion que l'architecture supprime. Nous le laissons en limite. Si le critère se lit comme « TLS de bout en bout », la couverture est partielle. S'il se lit comme « aucun accès non chiffré depuis l'extérieur », elle est complète.
+
+#### 4.4 Logs : personne d'autre qu'Alloy n'écrit dans Loki
+
+Trois verrous indépendants :
+
+1. Réseau : Loki n'est que sur `obs-write`, avec Traefik pour seul voisin. Alloy n'est pas sur ce réseau : il joint Traefik par `app-alloy`, et c'est Traefik qui atteint Loki. Juice Shop, le poste, Grafana, Prometheus et Alloy n'ont aucune route directe vers `:3100`.
+2. Transport : la route d'écriture de Traefik exige un certificat client (`RequireAndVerifyClientCert`), dont Alloy est le seul porteur. Loki ne fait que du TLS serveur : son unique client est Traefik. Un `client_auth_type` sur Loki s'appliquerait à tous les flux de Traefik et ne distinguerait plus lecture, écriture et métriques. Le mTLS est donc terminé par Traefik, route par route. La lecture passe par la route SSO de Traefik.
+3. Application : `auth_enabled: true` et un tenant par source isolent les données, ce qui n'est pas du RBAC. L'autorisation est portée par Traefik, qui valide le certificat en écriture et l'identité en lecture, puis injecte `X-Scope-OrgID`.
+
+```yaml
+tls:
+  options:
+    loki-write:
+      clientAuth:
+        caFiles: [/etc/traefik/certs/rootCA.pem]
+        clientAuthType: RequireAndVerifyClientCert
+```
+
+Loki ne voit que le trafic de Traefik : le mTLS est terminé en amont, sur la seule route d'écriture. Le port `127.0.0.1:3100` disparaît. Le `POST` anonyme qui répondait `204` à l'étape 2 ne trouve plus de porte, et depuis `scrape` on ne joint que la passerelle, pas le port de Loki.
+
+### CIA
+
+| Axe | Mesures | Où |
+|---|---|---|
+| **Confidentialité** | Alloy masque ou hache `remote_addr` et `uname` (`stage.replace` / `stage.hash`), supprime `Authorization` et `Cookie`, et l'accès aux logs est derrière le SSO | pipeline Alloy |
+| **Intégrité** | écriture unique authentifiée, seconde copie WORM avec des comptes distincts de Loki, horodatage de confiance | Alloy → WORM |
+| **Disponibilité** | rétention de 30 jours justifiée, alertes sur la cible et sur le silence de la collecte | Loki + Prometheus |
+
+```promql
+up{job="alloy"} == 0                                    # le collecteur est tombé
+sum(rate(traefik_router_requests_total[5m])) == 0       # plus aucun trafic : proxy ou amont
+```
+
+```logql
+# règle Loki (LogQL), pas PromQL
+absent_over_time({app=~".+"}[10m])                      # plus aucun log : collecte muette
+```
+
+Les deux premières sont des règles Prometheus, la troisième une règle Loki.
+
+```yaml
+limits_config:
+  retention_period: 720h          # 30 jours
+compactor:
+  retention_enabled: true
+  delete_request_store: filesystem
+```
+
+### Ce que ça change à l'échelle
+
+Une nouvelle application demande une route et un réseau `app-<nom>` au lieu de refaire TLS, authentification, secrets et clients. Un nouveau format de log rejoint le schéma et le pipeline unique. Un nouvel utilisateur a un compte SSO. Une rotation touche un certificat et un secret de session au lieu d'un secret recopié chez ses clients. L'audit « qui a vu quoi » passe de Grafana seul à toutes les applications.
+
+## Interprétation des résultats
+
+L'architecture règle les quatre constats par un seul mécanisme identique pour toutes les applications : un proxy d'entrée qui termine TLS, authentifie, journalise et expose les métriques. Mesurer au proxy est la réponse au cas tiers et legacy : cela ne suppose rien du code applicatif, et produit la même convention pour les six services. Les trois verrous sur l'écriture se justifient parce qu'ils tombent pour des causes différentes. En garder un seul reviendrait à choisir laquelle des trois pannes on accepte.
+
+Limites assumées :
+
+1. Le proxy est un point unique de défaillance et une cible critique : il porte l'entrée et la passerelle Loki. Deux réplicas derrière une VIP et un TLS interne entre proxy et applications sont nécessaires, sinon le problème est déplacé.
+2. La latence mesurée est celle du proxy, pas celle du code applicatif. Pour une application non instrumentable, c'est le meilleur proxy disponible, et il faut le dire.
+3. Juice Shop garde son login. Le SSO protège l'accès, il ne remplace pas l'authentification applicative.
+4. Alloy sans socket Podman perd une partie des métadonnées de conteneurs. Il faut les reconstruire depuis journald (`CONTAINER_NAME`, `_SYSTEMD_UNIT`).
+5. cAdvisor non privilégié expose moins de métriques réseau par conteneur. `node_exporter` et cgroup v2 en lecture seule compensent partiellement.
+6. La copie WORM coûte du stockage et complique la restauration : elle sert la preuve, pas l'analyse.
+7. La CA interne devient un secret critique : elle signe le certificat serveur et le certificat client d'Alloy. Sa compromission permet de se faire passer pour Loki et d'écrire dans Loki. Prévoir une CA client distincte, une rotation et une conservation hors ligne.
+
+Hors périmètre de ce devoir : la copie WORM réellement déployée, le chaînage d'empreintes, le MFA obligatoire, la rotation automatisée des certificats et un vrai IdP (LDAP/AD). Ces points sont décrits, chiffrés ou mentionnés, pas implémentés.
+
+Centraliser les logs crée une nouvelle cible à protéger. Le problème est déplacé vers un point d'entrée et un écrivain, au lieu d'être nié, et l'architecture le traite explicitement.
+
+## Références
+
+- `README.md` et `03-centralisation-logs.html`, cours « Stack d'observabilité », étape 02.
+- Traefik, middleware `forwardAuth` : <https://doc.traefik.io/traefik/middlewares/http/forwardauth/>.
+- Authelia, documentation : <https://www.authelia.com/>.
+- Grafana Loki, authentification et tenants : <https://grafana.com/docs/loki/latest/operations/authentication/>.
+- Grafana Loki, rétention : <https://grafana.com/docs/loki/latest/operations/storage/retention/>.
+- Grafana Loki, API HTTP d'ingestion : <https://grafana.com/docs/loki/latest/reference/loki-http-api/>.
+- Grafana Alloy : <https://grafana.com/docs/alloy/latest/>.
+- Prometheus, documentation : <https://prometheus.io/docs/>.
+- OWASP Juice Shop : <https://owasp.org/www-project-juice-shop/>.
+- nLPD, RS 235.1 : <https://www.fedlex.admin.ch/eli/cc/2022/491/fr>.
+- RGPD, règlement (UE) 2016/679 : <https://eur-lex.europa.eu/eli/reg/2016/679/oj>.
+
+## Utilisation IA
+
+IA utilisée pour la revue des fichiers, conseils et astuces sur où regarder et quoi rechercher, correction rédactionnelle et structurelle du présent fichier.
+
+Les prompts ci-dessous sont reproduits depuis le cahier de laboratoire. Les décisions et les vérifications sont reportées telles quelles.
+
+| Décision | Prompt (verbatim) | Retenu | Écarté et pourquoi | Vérifié sur le stack | Jugement |
+|---|---|---|---|---|---|
+| Revue du stack avant de dessiner | « Fais une revue de sécurité complète sur de `stack-02`. » | Secrets et clé en `0644`, `podman.sock:ro` ne restreint rien, cAdvisor privilégié + `pid: host` + `cgroup: host` | Durcissements génériques : hors sujet, images déjà épinglées | oui pour les permissions, non pour l'API | Le point sur le socket change la conclusion du cours : il faut retirer le socket, pas le monter. |
+| Où mettre l'authentification | « Six applications, aucune ne sait faire la même authentification. Où placer l'authentification sans configurer chaque application ? » | Proxy d'entrée Traefik + `forward-auth` Authelia | OIDC par application, un compte par application (état actuel), VPN (transport, pas identité) | non (cible) | `forward-auth` est le seul mécanisme qui traite les six applications de façon identique. |
+| Cohérence des logs sans toucher Juice Shop | « Comment s'obtenir route, code HTTP exact et latence pour toutes les applications, y compris celles qu'on ne peut pas modifier ? » | Mesurer au proxy, normalisation Alloy vers `app` / `route` / `status` / `duration_ms` | Sidecar par application (six configs, ne voit pas le code HTTP), parser des logs inexistants, modifier Juice Shop (interdit) | non (cible) | Point central du devoir : le brute-force devient visible sans une ligne de code applicatif. Limite à écrire : latence du proxy, pas de l'application. |
+| Intégrité des logs | « À l'étape 2, n'importe quel processus local écrit un faux log dans Loki en `204`. Comment garantir que seul le collecteur écrit ? » | Trois verrous indépendants (réseau, mTLS à la passerelle Traefik, `auth_enabled` + tenant, isolation pas RBAC) et une copie WORM | `X-Scope-OrgID` (en-tête cru par Loki), mot de passe basique (Loki ne sait pas le faire), signature par ligne (coûteuse) | partiel : `204` documenté slide 13, non retesté | La défense en profondeur se justifie : les trois verrous tombent pour des causes différentes. Un `client_auth_type` sur Loki se serait appliqué à tous les flux de Traefik et n'aurait plus distingué lecture, écriture et métriques. Le mTLS est donc terminé par Traefik, route par route. |
+
+- **Apporté par l'IA** : la revue systématique des fichiers, la formulation des trois verrous et le repérage du socket `:ro` comme faux sentiment de sécurité.
+- **Rejeté** : les durcissements génériques, l'OIDC par application, le VPN, le mot de passe basique devant Loki et la signature par ligne.
+- **Reste à vérifier avant la présentation** : `stat -c '%a %n' securite/secrets/* securite/certs/*`, la disparition de `:3100` et `:12345` derrière le proxy, et la réponse à « et si Traefik tombe ? ».

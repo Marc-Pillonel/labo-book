@@ -11,12 +11,22 @@ Chaque activité réalisée en cours y est documentée selon la structure préci
 
 Le cahier est structuré par **chapitres**, chacun contenant les **activités** :
 
-| Chapitre | Contenu | Entrée |
-|---|---|---|
-| Chapitre 1 | Introduction | [Activité 1.1](labos/chapitre-01/activite-1-1.qmd) |
-| Chapitre 2 | Conception en entreprise | [Activité 10](labos/chapitre-02/activite-10.qmd) |
-| Chapitre 3 | Méthode MCSR | [Activité 12](labos/chapitre-03/activite-12.qmd) |
-| Interventions | Conférences et retours d'expérience | [Intervention 1](labos/intervention/intervenant-1.qmd) |
+| Chapitre | Activité | Nom | Lien |
+|---|---|---|---|
+| Chapitre 1 | 1 | Auto évaluation des compétences DevSecOps | [Ouvrir](labos/chapitre-01/activite-1-1.qmd) |
+| Chapitre 1 | 2 | Recommandations d'organismes de sécurité | [Ouvrir](labos/chapitre-01/activite-1-2.qmd) |
+| Chapitre 1 | 3 | Protection concrète d'un WordPress | [Ouvrir](labos/chapitre-01/activite-1-3.qmd) |
+| Chapitre 1 | 4 | Limiter les risques de prise de décision | [Ouvrir](labos/chapitre-01/activite-1-4.qmd) |
+| Chapitre 1 | 5 | Définir le vocabulaire de base de la cybersécurité | [Ouvrir](labos/chapitre-01/activite-1-5.qmd) |
+| Chapitre 1 | 6 | Rôle de responsable de la sécurité d'une entreprise | [Ouvrir](labos/chapitre-01/activite-1-6.qmd) |
+| Chapitre 1 | 7 | Surface d'attaque du kernel Linux | [Ouvrir](labos/chapitre-01/activite-1-7.qmd) |
+| Chapitre 1 | 8 | Cybercriminalité : formes courantes et conséquences | [Ouvrir](labos/chapitre-01/activite-1-8.qmd) |
+| Chapitre 1 | 9 | Concevoir, Valider et Opérer au niveau entreprise | [Ouvrir](labos/chapitre-01/activite-1-9.qmd) |
+| Chapitre 2 | 10 | Qu'est-ce qui alimente la veille cybersécurité et technologique | [Ouvrir](labos/chapitre-02/activite-10.qmd) |
+| Chapitre 2 | 11 | Schéma général conception et opération de la sécurité | [Ouvrir](labos/chapitre-02/activite-11.qmd) |
+| Chapitre 3 | 12 | Appliquer la méthode MCSR sur un cas pratique | [Ouvrir](labos/chapitre-03/activite-12.qmd) |
+| Chapitre 4 | - | Centralisation des logs : architecture cible | [Ouvrir](labos/chapitre-04/intervenant-2.qmd) |
+| Interventions | - | Étude de cas 2022 — L'attaque de l'école HE-Arc | [Ouvrir](labos/intervention/intervenant-1.qmd) |
 
 Chaque activité suit la même structure :
 
