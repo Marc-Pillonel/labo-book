@@ -1,0 +1,40 @@
+flowchart TD
+  B(["Navigateur<br/>poste étudiant"])
+
+  subgraph EDGE["edge — plan de contrôle — seul port publié : 443"]
+    T["Traefik<br/>TLS · forward-auth"]
+    AU["Authelia<br/>SSO · MFA"]
+  end
+
+  subgraph APPS["applications — aucun port publié"]
+    J["juice-shop<br/>code inchangé"]
+    G["Grafana"]
+    P["Prometheus"]
+    C["cAdvisor<br/>non privilégié"]
+    UI["Alloy UI"]
+  end
+
+  subgraph OBS["observabilité — réseaux séparés"]
+    AL["Alloy<br/>seul écrivain"]
+    LK["Loki<br/>auth + tenant"]
+    W["Copie WORM<br/>append-only"]
+  end
+
+  H["Hôte<br/>journald · access.log"]
+
+  B -->|"443"| T
+  T <-->|"forward-auth"| AU
+  T -->|"app-juice-shop"| J
+  T -->|"app-grafana"| G
+  T -->|"app-prometheus"| P
+  T -->|"app-cadvisor"| C
+  T -->|"app-alloy"| UI
+  T -->|"push · lecture / SSO · route /loki-metrics"| LK
+  G -->|"obs-read"| T
+  H -->|"journald / fichier"| AL
+  AL -->|"mTLS"| T
+  AL -->|"archive"| W
+  P -->|"scrape"| G
+  P -->|"scrape"| AL
+  P -->|"scrape"| C
+  P -->|"scrape"| T

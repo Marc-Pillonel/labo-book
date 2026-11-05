@@ -1,0 +1,36 @@
+flowchart TD
+    subgraph Targets ["Cibles & Conteneurs"]
+        JS["juice-shop"]
+        CAD["cadvisor"]
+        PODMAN[("Socket Podman")]
+    end
+
+    subgraph Observability ["Stack d'Observabilité"]
+        ALLOY["Grafana Alloy"]
+        LOKI["Loki"]
+        PROM["Prometheus"]
+        GRAF["Grafana"]
+    end
+
+
+    %% SECURITY / INTEGRITY NOTES
+    subgraph Security ["Sécurité & Accès"]
+        LOKI_AUTH["Loki : auth_enabled: false"]
+        ALLOY_AUTH["Alloy : Interface ouverte"]
+    end
+
+    LOKI -.-> LOKI_AUTH
+    ALLOY -.-> ALLOY_AUTH
+    %% FLUX PULL (METRIQUES)
+    PROM -->|"Scrape /metrics (toutes les 15s)<br/>via HTTPS + CA"| JS
+    PROM -->|"Scrape /metrics"| CAD
+    PROM -->|"Scrape /metrics"| LOKI
+    PROM -->|"Scrape /metrics"| ALLOY
+    PROM -->|"Scrape /metrics"| GRAF
+    PROM -->|"Auto-scrape /metrics<br/>(avec Basic Auth)"| PROM
+    %% FLUX PUSH (LOGS)
+    PODMAN -->|"Découverte conteneurs<br/>+ lecture stdout/stderr"| ALLOY
+    ALLOY -->|"Ajout labels:<br/>container, stream, instance"| ALLOY
+    ALLOY -->|"Pousse via HTTPS<br/>(Vérif. cert. via rootCA.pem)"| LOKI_PUSH["/loki/api/v1/push"]
+    LOKI_PUSH --- LOKI
+    GRAF -->|"Interroge via Datasource<br/>provisionnée"| LOKI

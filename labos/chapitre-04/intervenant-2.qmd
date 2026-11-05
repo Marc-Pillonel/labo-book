@@ -47,44 +47,8 @@ Après une rapide lecture du fichier de configuration `compose.yaml`, nous avons
 On remarque aussi que le service `alloy` a une dépendance avec loki.
 
 En termes de vision, nous avons schématisé les services et leur interaction comme suit :
-``` mermaid
-flowchart TD
-    subgraph Targets ["Cibles & Conteneurs"]
-        JS["juice-shop"]
-        CAD["cadvisor"]
-        PODMAN[("Socket Podman")]
-    end
 
-    subgraph Observability ["Stack d'Observabilité"]
-        ALLOY["Grafana Alloy"]
-        LOKI["Loki"]
-        PROM["Prometheus"]
-        GRAF["Grafana"]
-    end
-
-
-    %% SECUTITY / INTEGRITY NOTES
-    subgraph Security ["Sécurité & Accès"]
-        LOKI_AUTH["Loki : auth_enabled: false"]
-        ALLOY_AUTH["Alloy : Interface ouverte"]
-    end
-
-    LOKI -.-> LOKI_AUTH
-    ALLOY -.-> ALLOY_AUTH
-    %% FLUX PULL (METRIQUES)
-    PROM -->|"Scrape /metrics (toutes les 15s)<br/>via HTTPS + CA"| JS
-    PROM -->|"Scrape /metrics"| CAD
-    PROM -->|"Scrape /metrics"| LOKI
-    PROM -->|"Scrape /metrics"| ALLOY
-    PROM -->|"Scrape /metrics"| GRAF
-    PROM -->|"Auto-scrape /metrics<br/>(avec Basic Auth)"| PROM
-    %% FLUX PUSH (LOGS)
-    PODMAN -->|"Découverte conteneurs<br/>+ lecture stdout/stderr"| ALLOY
-    ALLOY -->|"Ajout labels:<br/>container, stream, instance"| ALLOY
-    ALLOY -->|"Pousse via HTTPS<br/>(Vérif. cert. via rootCA.pem)"| LOKI_PUSH["/loki/api/v1/push"]
-    LOKI_PUSH --- LOKI
-    GRAF -->|"Interroge via Datasource<br/>provisionnée"| LOKI
-```
+![Stack de départ : Prometheus scrape les six services, Alloy découvre les conteneurs via le socket Podman puis pousse vers Loki, Grafana interroge Loki par sa datasource provisionnée.](ressources/dia1.svg){#fig-stack-depart width=90% fig-align="center" fig-alt="Diagramme de flux du stack de départ : Prometheus scrape juice-shop, cAdvisor, Loki, Alloy, Grafana et lui-même ; Alloy découvre les conteneurs via le socket Podman, ajoute les labels container, stream et instance et pousse vers /loki/api/v1/push ; Loki déclare auth_enabled false et l'interface d'Alloy est ouverte ; Grafana interroge Loki via la datasource provisionnée."}
 
 Pour appuyer notre schéma, nous avons lu les fichiers suivants :
 
@@ -133,48 +97,7 @@ Vérifié sur le stack : les permissions (`stat`), la présence de `auth_enabled
 
 ### Schéma cible
 
-```mermaid
-flowchart TD
-  B(["Navigateur<br/>poste étudiant"])
-
-  subgraph EDGE["edge — plan de contrôle — seul port publié : 443"]
-    T["Traefik<br/>TLS · forward-auth"]
-    AU["Authelia<br/>SSO · MFA"]
-  end
-
-  subgraph APPS["applications — aucun port publié"]
-    J["juice-shop<br/>code inchangé"]
-    G["Grafana"]
-    P["Prometheus"]
-    C["cAdvisor<br/>non privilégié"]
-    UI["Alloy UI"]
-  end
-
-  subgraph OBS["observabilité — réseaux séparés"]
-    AL["Alloy<br/>seul écrivain"]
-    LK["Loki<br/>auth + tenant"]
-    W["Copie WORM<br/>append-only"]
-  end
-
-  H["Hôte<br/>journald · access.log"]
-
-  B -->|"443"| T
-  T <-->|"forward-auth"| AU
-  T -->|"app-juice-shop"| J
-  T -->|"app-grafana"| G
-  T -->|"app-prometheus"| P
-  T -->|"app-cadvisor"| C
-  T -->|"app-alloy"| UI
-  T -->|"push · lecture / SSO · route /loki-metrics"| LK
-  G -->|"obs-read"| T
-  H -->|"journald / fichier"| AL
-  AL -->|"mTLS"| T
-  AL -->|"archive"| W
-  P -->|"scrape"| G
-  P -->|"scrape"| AL
-  P -->|"scrape"| C
-  P -->|"scrape"| T
-```
+![Schéma cible : un seul port publié, Traefik comme passerelle unique vers Loki, Alloy seul écrivain en mTLS et copie WORM en sortie.](ressources/dia2.svg){#fig-schema-cible width=90% fig-align="center" fig-alt="Diagramme de flux du schéma cible : le navigateur joint Traefik en 443 ; Traefik fait le forward-auth vers Authelia et route vers juice-shop, Grafana, Prometheus, cAdvisor et l'UI Alloy par des réseaux app-nom ; Alloy écrit dans Loki en mTLS via Traefik et archive vers une copie WORM ; Prometheus scrape Grafana, Alloy, cAdvisor et Traefik, y compris la route loki-metrics ; Grafana lit Loki par obs-read."}
 
 On constate que Traefik est la seule passerelle vers Loki :
 
