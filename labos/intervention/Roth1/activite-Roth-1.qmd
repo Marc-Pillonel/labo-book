@@ -1,0 +1,329 @@
+---
+title: "Intervention Roth 1"
+subtitle: "Anatomie d'un SOC : mission, menaces et réponse à incident"
+date: "2026-11-13"
+format: html
+lang: fr
+---
+
+**Intervenante :** Fabienne Roth, responsable SOC (*SOC Manager*) chez Roche à Bâle. </br>
+**Date :** Intervention du vendredi 13 novembre 2026, 9 h 15 – 11 h 30 </br>
+**Contexte:** Première partie d'un cours en deux volets.  </br>
+**Références personnel:** Notes brutes : [résumé slide par slide](resume.qmd). </br>
+
+## Objectifs
+
+1. Résumer les éléments essentiels de l'intervention : ce qu'est un SOC, contre
+   quelles menaces il travaille, avec quelles méthodes et quels métiers.
+2. Compléter le [vocabulaire centralisé](../index.qmd#vocabulaire) avec les termes
+   de l'intervention (acronymes, définitions, relations).
+3. Développer la question supplémentaire : **pour quelle(s) raison(s) y a-t-il une
+   dépendance forte entre le SOC et le service juridique ?**
+
+## Identification des métiers pertinents
+
+Les métiers du SOC présentés par l'intervenante, complétés par les services avec
+lesquels il travaille :
+
+| Métier | Rôle |
+|---|---|
+| **Analyste SOC N1  </br> (triage)** | Surveille les alertes en temps réel, trie faux et vrais positifs, applique les playbooks, escalade. Porte d'entrée des juniors |
+| **Analyste SOC N2  </br> (investigation)** | Reprend les cas escaladés : forensique, analyse de malware, pilotage du confinement et de l'éradication |
+| **Analyste N3  </br> Threat Hunter** | Expert senior : chasse proactive, attaques complexes (APT), nouvelles détections |
+| **Detection Engineer** | Conçoit, code, teste et maintient les règles du SIEM et de l'EDR. Rôle de plus en plus recherché |
+| **Threat Intelligence  </br> Analyst** | Suit les groupes d'attaquants et fournit le contexte stratégique et technique |
+| **SOC Manager** | Équipe, budget, stratégie, relations avec la direction et les autres départements |
+| **Enquêteur/trice  </br> interne** | Menaces internes ; chez Roche, un profil formé en criminologie |
+| **CISO** | Responsable de la cybersécurité, premier niveau d'escalade pour un incident à impact |
+| **Juriste  </br> département légal** | Encadre la surveillance, la proportionnalité des mesures, les sanctions et les plaintes (voir l'interprétation) |
+
+L'équipe de Roche a en moyenne 25 à 30 ans, avec surtout des profils techniques
+(anciens administrateurs système et réseau, pentesteurs).
+
+## Déroulement
+
+### 1. Qu'est-ce qu'un SOC ?
+
+**Question d'ouverture.** Combien de temps un attaquant peut-il rester sans être
+détecté ? La réponse est imprévisible. Elle dépend de la qualité de la détection
+en place et du comportement de l'attaquant, bruyant ou patient.
+
+> « Il existe deux types d'entreprises : celles qui ont été compromises et celles qui ne le savent pas encore. »
+
+**Définition** (NIST SP 800-172). Le SOC est le point central des opérations de
+sécurité : il surveille, détecte, analyse et répond aux incidents, 24/7, sur les
+postes, serveurs, réseaux et le cloud. Quand tout va bien, l'entreprise n'en
+entend pas parler. Un incident visible est un incident majeur.
+
+**Les décisions dépendent du métier.** Chez Roche, isoler toutes les machines
+arrêterait la production de médicaments et les automates de diagnostic, avec un
+risque pour les patients. Le SOC doit trouver des confinements intermédiaires.
+
+**Le cycle** : voir → détecter → analyser → décider → répondre → **apprendre**,
+une étape sur laquelle l'intervenante insiste : rester humble et adapter les
+détections.
+
+**Trois piliers** :
+
+- **Humains et IA** : l'IA assiste, l'humain interprète le contexte et décide. La continuité 24/7 est indispensable : Noël et les jours fériés sont les périodes préférées des attaquants.
+- **Processus** : *playbooks* (procédures pas à pas) et *matrices d'escalade* (qui prévenir, quand, avec quelles exigences légales). Volumétrie chez Roche : environ 300 incidents par mois, dont 2 à 3 graves par an escaladés à la direction.
+- **Technologie** : SIEM, EDR/XDR, SOAR, flux de Threat Intelligence.
+
+En incident majeur, le SOC est le **chef d'orchestre** : il dit aux équipes IT
+quand restaurer les sauvegardes, par exemple.
+
+**Assume Breach.** La prévention ne peut pas être parfaite sur tous les systèmes et
+tous les humains, en tout temps. Une erreur suffit : clic, mauvaise configuration,
+sous-traitant compromis, *zero-day*. Les attaquants « ne forcent plus les portes
+blindées », ils achètent des identifiants. Il faut donc considérer que l'intrus
+est déjà là.
+
+**La mission** :
+
+- réduire le *dwell time* ;
+- limiter le *blast radius* ;
+- orchestrer l'intervention lourde du CSIRT ;
+- valider les contrôles en continu ;
+- être proactif (Threat Intelligence, Threat Hunting).
+
+### 2. Les menaces
+
+**Externes**, classées de l'intérêt le plus faible au plus élevé pour la cible :
+
+1. opportunistes et bots ;
+2. attaques par rebond (*supply chain*) ;
+3. *script kiddies* et hacktivistes ;
+4. cybercriminalité organisée (RaaS) ;
+5. groupes étatiques (APT).
+
+Le **RaaS** fonctionne comme une entreprise. Les opérateurs, qui développent le
+ransomware et gèrent le site de fuite, touchent environ 20 % ; les affiliés, qui
+mènent l'attaque, environ 80 %. Ils étudient la valeur boursière et la
+cyber-assurance de la cible pour fixer une rançon « payable », de plusieurs
+dizaines de millions pour une entreprise comme Roche. Ils pratiquent la **triple
+extorsion** :
+
+1. chiffrer ;
+2. menacer de publier les données volées ;
+3. menacer de dénoncer la victime aux autorités (NCSC) pour lui faire payer des amendes.
+
+La ligne de Roche est de **ne pas payer** : rien ne garantit que l'attaquant tienne
+parole, et payer finance le crime et invite à revenir. Seul un dilemme éthique
+extrême, où des vies de patients seraient en jeu, ferait poser la question.
+
+Les **APT** sont avancés, persistants, financés par des États. Chaque éditeur les
+nomme à sa façon : APT28 (Mandiant) = Fancy Bear (CrowdStrike) = Forest Blizzard
+(Microsoft).
+
+**Internes**, en quatre natures :
+
+- **malveillance** : un employé mécontent a effacé toute la base des badges des sites américains, et personne n'a pu entrer le lendemain ;
+- **négligence** : erreur de destinataire, pare-feu désactivé sur conseil d'une IA ;
+- **compromission de compte** : un compte légitime est utilisé par un tiers ;
+- **noyautage** : des faux travailleurs nord-coréens embauchés aux États-Unis, détectés, licenciés et signalés à la police.
+
+Trois périodes sont surveillées de près, dans le respect de la vie privée :
+l'arrivée, le préavis de départ et l'enquête interne.
+
+Point clé : dans les trois cas de fuite, le SOC voit la même trace technique, un
+compte légitime qui télécharge des fichiers. Seul le **contexte** distingue la
+malveillance, l'erreur et le vol de compte.
+
+### 3. Comprendre et identifier les menaces
+
+- **TTP** : la tactique (pourquoi), la technique (comment), la procédure (l'exécution propre à un groupe). Exemples : APT28 et ses documents Word piégés, Lazarus et ses fausses offres d'emploi, Conti avec Cobalt Strike et Mimikatz.
+- **MITRE ATT&CK** : catalogue public des TTP, qui sert de langage commun pour construire des détections, mesurer la couverture et guider la chasse.
+- **CTI** : qui nous menace, comment, que chercher et que renforcer.
+- **Pyramid of Pain** (Bianco, 2013) : bloquer un hash ou une IP est trivial à contourner, bloquer un TTP oblige l'attaquant à changer de méthode.
+- **Threat Hunting** en quatre étapes : hypothèse, exploration, vérification, exploitation. Une chasse sans résultat reste utile, car elle révèle des données manquantes, mais elle ne prouve pas l'absence de compromission.
+
+### 4. Bluff ou réalité ?
+
+Une revendication n'est pas une preuve. Une fuite annoncée peut être réelle,
+exagérée, recyclée d'anciennes fuites, mal attribuée ou inventée. Même fausse,
+elle déclenche une vraie crise : réputation, pression des clients, coûts
+d'investigation et de communication. Have I Been Pwned distingue d'ailleurs les
+fuites vérifiées des autres.
+
+Le cas *GTA VI / CYBERLEEK* (août 2026) et ses *copycats* sert de grille. Il faut
+investiguer cinq aspects :
+
+1. la source ;
+2. l'authenticité des preuves ;
+3. les accès aux fichiers (enquête SOC) ;
+4. l'impact et le confinement ;
+5. une communication coordonnée avec la direction, la communication, le juridique et les prestataires.
+
+Face à un journaliste, on ne confirme rien : « nous investiguons ».
+
+### 5. ContiLeaks
+
+Conti, groupe RaaS russophone (2020-2022), a mené plus de 400 attaques et récolté
+au moins 180 millions USD en 2021. Il a par exemple négocié 2,65 M USD avec
+FatFace après avoir trouvé sa police d'assurance. Le 25 février 2022, il a affiché
+son soutien à la Russie. Deux jours plus tard, un membre ukrainien a publié 60 000
+messages internes, les manuels de formation et le code source.
+
+Ces fuites ont montré une vraie entreprise (RH, salaires, employé du mois, équipes
+R&D, *reverse engineering*, OSINT, négociateurs). Elles ont surtout donné aux
+défenseurs les procédures exactes de Conti. Les SOC du monde entier en ont tiré
+des règles de détection, des règles YARA et des listes d'IoC.
+
+### 6. Réponse à incident, outils, IA et métriques
+
+**Cycle NIST** :
+
+1. **Préparation** : outils, formation, playbooks, exercices.
+2. **Détection et analyse** : faux ou vrai positif, gravité, périmètre.
+3. **Confinement** : isoler via l'EDR, bloquer un compte ou une IP.
+4. **Éradication** : nettoyer, réinstaller, changer les mots de passe, corriger la faille.
+5. **Rétablissement** : restaurer des sauvegardes saines et surveiller.
+6. **Retour d'expérience** : mettre à jour les détections et les playbooks.
+
+**Outils** : SIEM (le cerveau qui corrèle), EDR/XDR (l'agent qui isole), SOAR
+(l'automatisation des playbooks), TIP (la base de la CTI).
+
+**IA.** Le principal problème du SOC est l'*alert fatigue*, aggravée par la pénurie
+de talents. Côté défense, l'IA trie, résume, traduit des questions en requêtes et
+automatise le niveau 1 ; elle ne remplace pas l'esprit critique ni la décision.
+Côté attaque, elle sert au phishing sans faute, au code polymorphe et aux
+*deepfakes*.
+
+**Métriques** : MTTD, MTTA, MTTR et taux de faux positifs.
+
+## Résultats
+
+| Thème | Ce qu'il faut retenir |
+|---|---|
+| Principe directeur | *Assume Breach* : la compromission est certaine, la question est la vitesse de détection |
+| Mission | Réduire le *dwell time* et le *blast radius*, orchestrer le CSIRT, valider les contrôles, anticiper |
+| Organisation | Trois piliers indissociables : humains et IA, processus, technologie ; 24/7 sans exception |
+| Menace la plus difficile | La menace interne : accès légitimes, traces identiques pour la malveillance, l'erreur et le vol de compte |
+| Méthode | Raisonner en TTP (MITRE ATT&CK, haut de la Pyramid of Pain) plutôt qu'en IoC |
+| Communication | Une revendication n'est pas une preuve ; ne rien confirmer avant d'avoir enquêté |
+| Réponse | Six phases NIST, avec un retour d'expérience obligatoire |
+| Mesure | MTTD, MTTA, MTTR, taux de faux positifs |
+
+Ce cours fait écho à celui de Pascal Linder juste avant. Les 30 à 40 alertes par
+jour de la HE-Arc sont exactement l'*alert fatigue* décrite ici. Le passage au SOC
+Sophos revient à ajouter les piliers « humains » et « processus » qui manquaient
+à côté de la technologie.
+
+## Interprétation des résultats
+
+### Pour quelles raisons y a-t-il une dépendance forte entre le SOC et le service juridique ?
+
+L'intervenante cite le département légal à plusieurs reprises : pour l'employé qui
+a effacé la base des badges, pour les faux travailleurs, pour la restriction des
+accès en cas d'enquête et dans la coordination de crise. Ces mentions ont un point
+commun : **chaque action du SOC est aussi un acte qui a des conséquences
+juridiques**, et presque chaque décision juridique en cybersécurité dépend des
+faits que seul le SOC peut établir. Cinq raisons l'expliquent.
+
+**1. Le SOC surveille des personnes, et cette surveillance est encadrée par la loi.**
+Collecter et analyser des journaux, c'est traiter des données personnelles :
+identités, connexions, comportements. Fabienne Roth le dit : « on n'a pas le droit
+de surveiller un collègue juste par curiosité, il faut des soupçons ou une
+enquête ». En Suisse, l'employeur ne peut traiter que les données nécessaires au
+rapport de travail (CO, art. 328b). La surveillance du comportement des
+travailleurs est en principe interdite (OLT 3, art. 26). Tout traitement doit
+respecter la proportionnalité de la nLPD. Le juridique délimite donc ce que le SOC
+a le droit de regarder, à quel moment (les trois périodes critiques) et à quelles
+conditions. Une détection techniquement parfaite peut être juridiquement
+inutilisable si elle a été obtenue hors de ce cadre.
+
+**2. Les mesures du SOC doivent être proportionnées, parce qu'elles peuvent finir
+devant un juge.** En urgence, l'équipe coupe les accès sans attendre. Dans les cas
+moins urgents, elle consulte le département légal « pour s'assurer qu'on prend des
+décisions proportionnelles au cas où ça irait devant la justice ». Restreindre
+silencieusement les accès d'un employé, c'est déjà prendre position dans un
+éventuel litige de droit du travail.
+
+**3. Le SOC produit la preuve, et c'est le juridique qui l'utilise.** Dans le cas
+des badges, ce sont les journaux d'authentification qui établissent qui a effacé
+quoi et quand. Les suites vont « de l'avertissement au licenciement immédiat,
+jusqu'à porter plainte ». Pour qu'un journal serve de preuve, il faut qu'il soit
+complet, horodaté, intègre et conservé selon une chaîne de traçabilité. Le SOC doit
+donc préserver les preuves *avant* d'éradiquer : réinstaller trop tôt une machine
+compromise peut détruire la preuve dont le juridique aura besoin.
+
+**4. Un incident déclenche des obligations légales d'annonce, avec des délais.**
+Les matrices d'escalade contiennent « les exigences légales ». En Suisse, une
+violation de la sécurité des données présentant un risque élevé doit être annoncée
+au PFPDT dans les meilleurs délais (nLPD, art. 24). Depuis avril 2025, les
+exploitants d'infrastructures critiques doivent annoncer une cyberattaque à l'OFCS
+dans les 24 heures. Si des données de personnes dans l'UE sont touchées, le RGPD
+impose un délai de 72 heures. Pour une entreprise présente dans le monde entier,
+ces régimes se cumulent. Or ces délais partent de la *découverte*, c'est-à-dire de
+la qualification par le SOC. C'est le juridique qui décide si et quand annoncer,
+mais c'est le SOC qui fournit les faits, et vite. La **triple extorsion** exploite
+précisément ce point : l'attaquant menace de dénoncer la victime aux autorités.
+Une entreprise dont le SOC et le juridique ont déjà préparé l'annonce désarme ce
+chantage.
+
+**5. La gestion de crise engage la responsabilité de l'entreprise.** Plusieurs
+décisions sont autant juridiques que techniques :
+
+- faut-il payer une rançon (risque de financer une organisation sous sanctions, clauses de la cyber-assurance) ?
+- que peut-on dire à un journaliste (« ne pas confirmer de piratage ») ?
+- que doit-on aux clients et aux partenaires ?
+- que prévoient les contrats avec les sous-traitants en cas d'attaque par rebond ?
+
+Le cas *GTA VI* place explicitement le juridique dans la cellule qui valide le
+message. Dans les cas de noyautage, c'est aussi le juridique qui met fin au contrat
+et porte l'affaire à la police.
+
+**Synthèse.** La dépendance est réciproque. Le SOC a besoin du juridique pour savoir
+ce qu'il peut surveiller, comment agir de façon proportionnée et comment
+conserver la preuve. Le juridique a besoin du SOC pour connaître les faits, à
+temps pour respecter les délais légaux. Ce n'est pas une collaboration ponctuelle
+au moment de la crise. Elle se prépare : cadre de surveillance validé, critères
+d'annonce dans les matrices d'escalade, procédure de conservation des preuves,
+contacts juridiques joignables 24/7 comme le SOC lui-même.
+
+### Recul critique
+
+**Le SOC ne protège pas l'entreprise contre elle-même.** Le cas des badges n'a pas
+été détecté : l'employé avait le droit de faire ces modifications. Le SOC l'a
+découvert par ses conséquences, le lendemain. C'est la limite de la détection face
+à la menace interne. Un comportement autorisé mais destructeur ne déclenche pas
+d'alerte, sauf à surveiller davantage, ce que le droit limite justement. C'est un
+arbitrage permanent entre sécurité et vie privée, que le juridique et le SOC
+doivent tenir ensemble.
+
+**Le chiffre de Roche n'est pas transposable.** Trois cents incidents par mois
+pour une équipe 24/7, cela suppose les moyens d'une entreprise de 100 000
+employés. Le cours de Pascal Linder montre l'autre face : une organisation de
+1,5 EPT ne peut pas construire ces trois piliers en interne, et l'externalisation
+est alors la seule voie réaliste.
+
+**L'IA, des deux côtés.** L'intervenante est confiante : l'IA remplacera les tâches
+répétitives, pas les analystes. Mais si l'IA automatise le niveau 1, la porte
+d'entrée des juniors se rétrécit. Il faudra former autrement les futurs analystes
+N2 et N3.
+
+## Usage de l'IA
+
+**Outil et modèle.** Claude Code, modèle Claude Opus 5.5 (Anthropic). L'assistant
+a lu la consigne (`Devoir.md`). Il a rédigé cette page selon le
+canevas d'activité du cahier.
+
+**Prompt, verbatim.** « lis le fichier TODO.txt et fait ce qui est écris dedant, en
+cas de doute demande moi avant de faire ». Les choix de structure ont été tranchés
+par moi en réponse aux questions de l'assistant.
+
+**Jugement.** Le résumé vient de la transcription et des notes. Dans la réponse à la
+question SOC – juridique, les citations et les exemples sont ceux de
+l'intervenante. Les références légales (CO 328b, OLT 3 art. 26, nLPD art. 24,
+annonce à l'OFCS sous 24 h, RGPD 72 h) ont été ajoutées par l'assistant et doivent
+être vérifiées dans les textes avant d'être citées ailleurs.
+
+## Références
+
+- NIST, *SP 800-61r3, Incident Response Recommendations*, 2025 ; NIST *SP 800-172*.
+- MITRE ATT&CK, <https://attack.mitre.org>.
+- D. J. Bianco, *The Pyramid of Pain*, 2013.
+- Loi fédérale sur la protection des données (nLPD), RS 235.1, art. 24.
+- Code des obligations, RS 220, art. 328b ; Ordonnance 3 relative à la loi sur le travail (OLT 3), RS 822.113, art. 26.
+- Loi sur la sécurité de l'information (LSI), obligation d'annonce des cyberattaques, en vigueur depuis le 1er avril 2025.
+- Règlement (UE) 2016/679 (RGPD), art. 33.

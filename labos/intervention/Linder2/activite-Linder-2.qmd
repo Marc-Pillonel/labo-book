@@ -1,0 +1,219 @@
+---
+title: "Intervention Linder 2"
+subtitle: "Du SIEM au SOC : comment la HE-Arc a externalisé sa détection"
+date: "2026-11-26"
+format: html
+lang: fr
+---
+
+**Intervenant :** Pascal Linder, chargé de sécurité à la HE-Arc.</br>
+**Date :**Intervention du vendredi 13 novembre 2026, 8 h 15 – 9 h.</br>
+**Contexte :**Suite de l'[Intervention Linder 1](../Linder1/activite-Linder-1.qmd).</br>
+**Références personnel :**Notes brutes : [résumé slide par slide](resume.qmd).
+
+## Objectifs
+
+1. Résumer les éléments essentiels de l'intervention : pourquoi et comment la HE-Arc
+   est passée d'un SIEM géré en interne à un SOC externalisé.
+2. Compléter le [vocabulaire centralisé](../index.qmd#vocabulaire) avec les termes
+   de l'intervention (acronymes, définitions, relations).
+3. Compléter la réflexion commencée avec Linder 1 : **que faut-il absolument
+   réussir dans une entreprise pour progresser dans la cybersécurité ?**
+
+## Identification des métiers pertinents
+
+| Métier | Rôle dans l'intervention |
+|---|---|
+| **Chargé/e de sécurité </br> responsable sécurité** | Porte le projet : exprime les besoins, rédige le cahier des charges, analyse les offres, reste l'interlocuteur du SOC |
+| **Analyste SOC </br>(chez le prestataire)** | Trie les alertes, élimine les faux positifs, rédige l'analyse et les recommandations, agit si l'école ne répond pas |
+| **Administrateur/trice </br> système et réseau** | Connaît le réseau et les utilisateurs ; exécute la remédiation recommandée et juge si une activité est légitime |
+| **Acheteur/euse public/que </br> juriste marchés publics** | Encadre l'appel d'offres, la pondération et l'adjudication |
+| **Direction** | Arbitre le budget (jusqu'à plus d'un million de CHF sur 5 ans selon les offres) et le niveau de délégation accordé au SOC |
+| **Pentesteur/euse </br> auditeur/trice** | Éprouve les mesures dans le cycle d'amélioration continue (pentests informatiques et physiques, audits ISO) |
+
+## Déroulement
+
+### Le point de départ : un SIEM sans personne pour le lire
+
+Après l'attaque de 2022, l'école a centralisé dans un SIEM les journaux de toutes
+ses sources. Elle a aussi durci l'infrastructure : micro-segmentation de 150 à
+200 serveurs, fermeture des ports inutilisés, blocage géographique du VPN, MFA,
+EDR et PIM.
+
+Le SIEM a produit ce qu'on attend de lui, des alertes. Il en remontait **30 à
+40 par jour**, classées par l'outil en critique, haut ou moyen, une
+classification « selon ce que l'outil pense » et peu parlante. Chaque alerte
+demandait d'aller chercher d'où elle venait et ce qui s'était passé. Avec
+**1,5 EPT** dédiés à la sécurité, ce volume était intraitable.
+
+Au passage, l'intervenant a corrigé un point de Linder 1 : les 2 To de données
+annoncés dans le mail de rançon étaient faux. Le mail, hébergé chez Proton,
+contenait une section « What to do » incohérente, probablement copiée d'un modèle.
+
+### Les besoins : la définition d'un SOC
+
+Le SIEM reste nécessaire comme dépôt de journaux ; il fallait ajouter une couche
+d'analyse. La liste des besoins :
+
+- une surveillance 24/7, car les attaques n'ont pas lieu qu'aux heures de bureau ;
+- de l'aide pour **comprendre** les cas, voire pour la **remédiation** ;
+- une réaction rapide hors des heures de bureau ;
+- une vue globale, qui **intègre l'existant** au lieu d'empiler un outil de plus ;
+- un avis d'experts externes et une vision des menaces à venir.
+
+Résumée, cette liste revient à « optimiser les ressources internes et surveiller
+en continu et de façon proactive », c'est-à-dire la définition d'un SOC. Le SOC
+peut agir à plusieurs niveaux. Il peut seulement informer (« le poste XY est
+vérolé »). Il peut aussi agir : isoler le poste, en expliquer la raison, puis
+chercher à quelles ressources il a eu accès. Le niveau de délégation se décide
+avant l'incident.
+
+### L'acquisition : un marché public
+
+1. **Inventaire de l'existant**, déjà bien connu en interne.
+2. **Liste des besoins compatible avec l'existant** : le SOC doit exploiter les produits en place.
+3. **Étude du marché**. Les offres diffèrent par la localisation des équipes, l'hébergement des données en Suisse ou non, et le stockage des journaux inclus ou facturé. Microsoft Sentinel, par exemple, facture l'ingestion, la rétention et la recherche : moins cher au départ, il explosait une fois tout additionné.
+4. **Constat budgétaire**. Les prix vont d'un logiciel un peu meilleur qu'un antivirus à plus d'un million de CHF sur 5 ans. Au-delà d'un seuil, une entité publique doit lancer un **appel d'offres**.
+5. **Cahier des charges pondéré**. Chaque besoin reçoit un poids. Une contrainte de calendrier s'y ajoute : l'échéance des licences en place, à ne pas renouveler. Certains fournisseurs n'ont pas répondu, se sachant trop chers.
+6. **Analyse de 11 offres**, au moins 3 heures chacune, pour des architectures difficilement comparables (EDR, stockage, équipes différents).
+7. **Adjudication** au plus grand nombre de points, qui n'est pas forcément le premier choix de l'équipe. La pondération faite en amont a permis de tomber sur une solution qui plaisait.
+
+### La solution retenue : Sophos
+
+Le tableau de bord de Sophos ressemble beaucoup à celui de l'ancien SIEM. Ce qui
+change est derrière :
+
+- **Intégration des sources** : environnement Microsoft, Cisco Umbrella (Secure Client), Cisco ISE, pare-feu périmétrique, sauvegardes. Tout est corrélé au même endroit.
+- **Tri par des humains** : les cas sont traités par des analystes Sophos. L'école n'est contactée qu'en cas réellement suspect, par téléphone si c'est grave et dans tous les cas par mail.
+- **Un mail « prémâché »** en trois parties : analyse (utilisateur, IP, machine), recommandations pas à pas selon que l'activité est légitime ou non, détails techniques.
+- **Complémentarité** : Sophos apporte l'expertise cyber, l'équipe interne la connaissance du réseau et des utilisateurs. Les cas se résolvent très vite.
+
+**Trois modes de collaboration.** Le SOC peut seulement informer. Il peut
+*collaborer*, le mode choisi par l'école : il informe en priorité et agit seul
+(isoler un poste, réinitialiser un mot de passe) si personne ne répond. Il peut
+enfin tout gérer, un mode adapté aux petites structures.
+
+**Modèle financier.** Licences annuelles, engagement de 3 ans avec réduction, prix
+fixe même lors d'un mois chargé. Le stockage des journaux est inclus : c'était un
+critère déterminant.
+
+### L'amélioration continue
+
+La roue « planifier, mettre en place, tester, corriger » n'a ni début ni fin.
+Souscrire un SOC est la meilleure solution *aujourd'hui* ; elle devra être remise
+en question dans 3 ans.
+
+L'exemple vécu le jour même : la messagerie, migrée dans le cloud après l'attaque
+pour redémarrer vite, était en panne chez Microsoft. Le service informatique ne
+pouvait strictement rien faire. La stratégie retenue garde certains services en
+SaaS (messagerie, Teams) et les données réellement critiques *on-premise*.
+
+Les autres chantiers :
+
+- **Pentests** informatiques (interne, externe) et physiques. Exemple : un faux réparateur d'extincteurs en salopette demande à l'accueil la clé qui ouvre la salle serveurs.
+- **Audits ISO** annuels.
+- **Exercices de crise**, qui ont produit des **fiches réflexes** par équipe, et débriefing après chaque incident.
+- **Nettoyage de l'Active Directory** après la fusion de quatre écoles.
+- **Normes** (NIST, etc.) pour savoir quoi tester. Ce sera le sujet de la séance du 18 décembre.
+
+## Résultats
+
+| Dimension | SIEM seul (après 2022) | SOC Sophos (aujourd'hui) |
+|---|---|---|
+| Qui qualifie les alertes | L'équipe interne, 1,5 EPT | Les analystes du prestataire |
+| Volume reçu par l'équipe | 30 à 40 alertes par jour | Quelques mails, triés en amont |
+| Couverture horaire | Heures de bureau | 24/7 |
+| Contenu d'une alerte | Gravité calculée par l'outil, investigation à faire | Analyse, recommandations, détails techniques |
+| Capacité d'action hors heures | Aucune | Le SOC agit si l'école ne répond pas |
+| Coût | Licences SIEM et temps interne | Forfait annuel fixe, engagement 3 ans, stockage inclus |
+| Tableau de bord | Liste d'incidents à onglets | Très semblable |
+
+Trois constats ressortent de l'intervention :
+
+1. **Le problème n'était pas l'outil, mais la capacité à traiter ses alertes.** Les deux tableaux de bord se ressemblent : ce qui a changé, c'est qu'il y a désormais quelqu'un pour lire, trier et recommander, à toute heure.
+2. **Acheter un SOC commence par l'inventaire de l'existant.** Le besoin d'intégrer les outils en place a guidé tout le cahier des charges.
+3. **Aucune solution n'est définitive.** Le SaaS a servi en 2022 et a montré sa limite en 2026 ; le SOC sera réévalué dans 3 ans.
+
+## Interprétation des résultats
+
+### Que faut-il absolument réussir dans une entreprise pour progresser dans la cybersécurité ?
+
+Avec Linder 1, la réponse était **la détection** : les 22 jours entre l'intrusion
+et sa confirmation ont coûté plus cher que n'importe quelle mesure préventive
+absente. Linder 2 précise cette réponse, et la corrige en partie.
+
+**La détection ne se réduit pas à un outil.** Après 2022, l'école a fait ce que
+Linder 1 recommandait : elle a centralisé ses journaux dans un SIEM et déployé un
+EDR. Elle détectait donc mieux, mais elle détectait trop pour ses moyens. Trente
+alertes par jour pour 1,5 EPT : la détection existait sur le papier, pas dans les
+faits. Une alerte que personne ne lit ne détecte rien. Ce qu'il faut réussir,
+c'est donc **la chaîne entière qui va du signal à la décision** : voir, trier,
+comprendre, agir.
+
+Linder 2 en fait ressortir quatre conditions.
+
+1. **Connaître ce qu'on a.** L'inventaire de l'existant est la première étape de la
+   démarche, et c'est elle qui a rendu le cahier des charges précis. On ne
+   surveille pas ce qu'on ne connaît pas. Le nettoyage de l'AD après la fusion
+   des quatre écoles relève de la même logique.
+2. **Dimensionner la qualification sur le volume réel.** Le bon indicateur n'est
+   pas le nombre d'alertes produites, mais le nombre d'alertes qu'on peut traiter
+   correctement. Si l'interne ne suffit pas, il faut externaliser. Le SOC n'est
+   pas un luxe : c'est ce qui rend la détection effective pour une petite équipe.
+3. **Décider à l'avance qui agit, et jusqu'où.** Le mode collaboratif fixe avant
+   l'incident ce que le SOC peut faire seul la nuit et le week-end. En 2022, la
+   coupure du VPN a attendu la confirmation du vendredi. Avec une délégation
+   écrite, le poste aurait pu être isolé dès les premières alertes EDR.
+4. **Ne jamais considérer la sécurité comme acquise.** Pentests, audits, exercices
+   et débriefings ne sont pas des compléments, ce sont les moyens de savoir si les
+   trois conditions précédentes tiennent encore. L'exemple de la messagerie le
+   montre : une bonne décision de 2022 peut devenir une dépendance en 2026.
+
+Ma réponse devient donc : **ce qu'il faut absolument réussir, c'est transformer la
+détection en décision, de façon continue.** Cela suppose une organisation capable
+de lire ses alertes à toute heure, qui a décidé à l'avance qui agit, et qui
+remet régulièrement ces choix à l'épreuve. L'outil vient après.
+
+### Recul critique
+
+**Externaliser, c'est déplacer la dépendance, pas la supprimer.** L'intervenant
+l'a constaté lui-même avec la messagerie : quand Microsoft tombe, l'école ne peut
+rien faire. Le même raisonnement vaut pour le SOC. L'école dépend désormais de la
+qualité du tri chez Sophos : un vrai positif classé à tort comme faux positif ne
+lui parviendra jamais. Le contrôle de ce tri (revues, exercices, tests de
+détection) devrait faire partie de l'amélioration continue.
+
+**Le marché public protège la transparence, pas l'adéquation.** L'adjudication va
+au plus grand nombre de points, et l'équipe ne retient pas forcément la solution
+qu'elle préfère. Tout repose donc sur la pondération du cahier des charges. Ici,
+elle a été bien faite, mais c'est elle qui porte le risque.
+
+**La correction des 2 To.** Linder 1 laissait entendre que 2 To avaient été
+exfiltrés. Linder 2 dit que c'était faux. Cela illustre l'idée de Fabienne Roth le
+même matin : une revendication n'est pas une preuve, et le bluff fait partie de
+l'extorsion. Il faut garder la même prudence sur ses propres notes.
+
+**La compétence interne reste indispensable.** Le SOC recommande, mais c'est
+l'équipe interne qui sait si une activité est légitime. Externaliser ne dispense
+pas de garder des personnes qui connaissent le réseau et ses utilisateurs.
+
+## Usage de l'IA
+
+**Outil et modèle.** Claude Code, modèle Claude Opus 5.5 (Anthropic). L'assistant
+a lu la transcription (`Linder2.txt`), les notes personnelles (`resume.qmd`), la
+consigne (`Devoir.md`) et la rédaction de Linder 1. Il a aidé à la rédaction, la correction ainsi que la reformulation de cette page, un demande de confirmation pour la réponse à la question ainsi que son avis à aussi été faite.
+
+**Prompt, verbatim.** « lis l'activité et corrige les fautes d'orthographe, propose moi d'éventuel ajout selon mes notes personnel », « Que penses-tu de ma réponse à la question "que faut-il absolument réussir dans une entreprise pour progresser dans la cybersécurité ?", verrais-tu des éléments à ajouter ou modifier ». Les choix de structure (canevas
+d'activité, page mère, publication des notes) ont été tranchés par moi en réponse
+aux questions de l'assistant.
+
+**Jugement.** Les faits viennent de la transcription et des notes. La réflexion et
+le recul critique sont une proposition de l'assistant, à relire et à valider. Le
+lien avec le délai de coupure du VPN en 2022 est une interprétation, pas un propos
+de l'intervenant.
+
+## Références
+
+- [Étude de cas 2022 — Linder 1](../Linder1/activite-Linder-1.qmd).
+- NIST, *Cybersecurity Framework 2.0*, fonctions *Detect* et *Respond*, 2024.
+- Consigne du cours, semaine 46 / A8 matin.

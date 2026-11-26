@@ -1,0 +1,177 @@
+---
+title: "Un DRP pour le stack d'observabilité"
+subtitle: "Playbook « Silence des journaux » et plan de reprise"
+author: "Marc Pillonel et Manuel Vieira Rochat"
+date: "21 novembre 2026"
+lang: fr
+format:
+  pdf:
+    documentclass: article
+    papersize: a4
+    geometry:
+      - top=14mm
+      - bottom=14mm
+      - left=15mm
+      - right=15mm
+    fontsize: 9.5pt
+    linestretch: 1.05
+    colorlinks: true
+    linkcolor: "Sepia"
+    urlcolor: "RoyalBlue"
+    toc: false
+    numbersections: true
+---
+
+**Périmètre:** La stack `stack-04` du module Observabilité( 11 conteneurs, 6 volumes, 4 réseaux, sur un poste unique, Podman rootless).
+
+**Scénario retenu : « les journaux se sont tus »**, l'historique Loki est effacé et la collecte arrêtée, après comparaison de trois options.
+
+| Option | Ce qu'elle apporte | Verdict |
+|---|---|---|
+| Silence des journaux, historique effacé | Un playbook qui qualifie et déclenche une reprise mesurable | **Retenue** |
+| Prise de contrôle du compte Grafana | Une compromission de l'outil de supervision | Écartée : presque rien à restaurer |
+| Fuite via `/ftp` et `/encryptionkeys` | Une fuite de données, un volet conformité | Écartée : aucune reprise à mesurer |
+
+Le brute-force, imposé en cours, a été écarté. Le sabotage est simulé (stockage renommé `.locked`, note de rançon, `podman stop alloy`) ; l'effacement des journaux, lui, est réel. Toutes les valeurs sont mesurées le 21.11.2026, heures UTC ; le mode opératoire et les commandes sont dans le cahier de laboratoire.
+
+# Playbook — alerte « Silence des journaux nginx »
+
+**Déclencheur et gravité.** Règle `silence-journaux`, dossier `detection`, provisionnée par fichier : nombre de lignes nginx sur 5 minutes, avec repli à zéro, condition `< 1`, évaluation toutes les minutes, notification vers Mailpit (requête R1 ci-dessous). Second signal : `Loki indisponible`, `up{job="loki"} < 1` pendant 1 min. Gravité : **P3** aucun journal récent, historique présent, Loki répond — vérifier la collecte ; **P2** historique absent ou incohérent, ou `up{job="alloy"} = 0` ; **P1** perte de données confirmée avec indice d'intrusion (note, comptes modifiés, 401 massifs avant la coupure) — passage au DRP.
+
+**Rôles.** Une personne d'astreinte nommée et son suppléant, liste **hors ligne** (papier et gestionnaire de mots de passe) : l'astreinte qualifie et confine ; le responsable de plateforme décide de couper le service et de lancer le DRP ; la direction décide de la communication. Escalade si l'astreinte ne répond pas en 15 min, ou immédiatement sur P1.
+
+**Premières vérifications (T+0 à T+10).** Les quatre requêtes, prêtes à coller dans Grafana Explore :
+
+```logql
+# R1  la collecte est-elle muette ?        attendu : 0
+sum(count_over_time({container="nginx"} [5m])) or vector(0)
+
+# R2  l'historique a-t-il disparu ?        avant sinistre : 82, puis 137
+sum(count_over_time({container="nginx"} [7d]))
+
+# R3  les preuves de l'attaque ?          avant sinistre : 40
+sum(count_over_time({container="nginx"} | json | status="401" [7d]))
+
+# R4  le collecteur est-il vivant ?       1 = vivant, 0 = arrêté
+up{job="alloy"}
+```
+
+Puis `up{job="loki"}`, `podman ps`, `podman logs --tail 50 alloy loki`. **Discriminant** : R2 nulle alors que le relevé du matin valait 82 — c'est une destruction, pas une panne de collecte. R3 dit si les preuves de l'attaque ont disparu.
+
+**Confinement et preuves.** Ne pas redémarrer « pour voir », ne pas restaurer avant d'avoir copié. Copier les répertoires `.locked` et la note, `sha256sum` (141 fichiers, 14 Mo, manifeste), exporter les journaux encore lisibles (Grafana, Alloy), horodater en UTC, noter qui fait quoi (chaîne de conservation). Isoler le collecteur du réseau plutôt que l'éteindre ; révoquer le socket Podman et le certificat mTLS d'Alloy si la compromission est confirmée. **Restaurer écrase l'état actuel** : la copie des preuves précède toujours la reprise.
+
+**Communication.** En interne immédiatement (direction, juriste, communication) ; OFCS sous 24 h **si** infrastructure critique — ici non, donc non applicable, décision tracée ; PFPDT si violation de données à risque élevé (les journaux contiennent IP et user-agents : à évaluer) ; clients et assurance selon contrats. **Ne pas payer** et ne pas contacter le rançonneur (CISA, #StopRansomware).
+
+**Critère de fin, puis REX.** Fin quand la collecte est rétablie (compteur > 0 pendant 15 min), l'historique restauré et vérifié contre les empreintes, la cause identifiée et les preuves archivées. REX sans coupable, avec des actions datées et nommées. Trois leçons de l'exercice : le `or vector(0)` est indispensable, sinon la règle reste en « pas de donnée » ; elle a viré en **26 s** parce que la série elle-même avait disparu, sans attendre la fenêtre de 5 min ; un Loki vidé s'est rempli de nouveau, **avec les mêmes 40 × 401**, dès le redémarrage d'Alloy — les journaux étaient encore dans le tampon du collecteur, qu'il faut donc aussi vider, et qu'il faut démarrer **après** Loki. Enfin, `bruteforce` laissée en `NoData` a produit cinq e-mails de bruit : à corriger.
+
+# DRP — inventaire et impact
+
+| Élément | Emplacement | Perdu avec `down -v` | Impact |
+|---|---|---|---|
+| Configurations, dashboards provisionnés, règles YAML, scripts | dépôt git | non | reconstructible, RTO + quelques minutes |
+| Secrets, htpasswd, certificats mTLS et mkcert | disque du poste | non, mais perdus avec le poste | plus d'accès ni de TLS : rien ne démarre |
+| Comptes, règles créées en base (`bruteforce`, `Loki indisponible`) | `grafana-data` (577 Mo) | oui | perte de la détection d'attaque et de la supervision |
+| Journaux, preuves de l'incident | `loki-data` (12 Mo) | oui | enquête et preuve impossibles |
+| Historique des métriques | `prometheus-data` (197 Mo) | oui | plus de tendance ni de dimensionnement |
+| Boîte d'alerte (e-mails) | `mailpit-data` (234 Ko) | oui | preuve de notification, secondaire |
+| État de collecte (positions, WAL) | `alloy-data` (194 Ko) | oui | reconstruit, mais rejoue le tampon (observé) |
+| Juice Shop | conteneur | aucune donnée métier | hors périmètre |
+
+Le BIA est réduit à ce que le stack sert : il ne produit pas de chiffre d'affaires, il rend l'incident **visible, qualifiable et prouvable** (détection pour le SOC, diagnostic pour le SRE, preuve pour le juridique). MTD retenu : 4 h ; au-delà, l'équipe opère à l'aveugle et ne peut plus qualifier une attaque en cours. D'où un RTO cible de 2 h au plus. Ordre de reprise : secrets et configurations, puis Loki (preuves et source des alertes), Prometheus, Grafana, Mailpit, et **Alloy en dernier**, pour ne pas rejouer son tampon dans un stockage à moitié restauré.
+
+# RPO et RTO
+
+| Volume | RPO | Justification | RTO |
+|---|---|---|---|
+| `loki-data` | 1 h | une heure de journaux perdue reste exploitable ; rétention 30 j pour couvrir la présence de l'attaquant | 30 min |
+| `grafana-data` | 1 h | une règle ou un compte se recrée en 15 min ; versionner les règles rendrait le RPO sans objet | 30 min |
+| `prometheus-data` | 24 h | tendance et capacité, pas une preuve | 1 h |
+| `mailpit-data` | 24 h | preuve de notification, redondante avec les journaux | 1 h |
+| Secrets, configurations | 0 | versionnés, sauf les secrets : dépend du poste | 2 h sur poste neuf |
+
+Le RPO n'est ni une fréquence ni une rétention : la fréquence est le moyen (une sauvegarde par jour donne un RPO de 24 h au plus), la rétention doit couvrir la période pendant laquelle l'attaquant a pu être présent. Une réplique n'est pas une sauvegarde : elle copie aussi la suppression ou le chiffrement. Enfin, un RPO d'une heure ne vaut rien si l'archive d'il y a une heure est déjà chiffrée ; seule une copie hors ligne ou immuable le garantit.
+
+**Mesuré** : dernière sauvegarde 15:39:13, sabotage 15:41:24, soit un **RPO réel de 2 min 11 s**. **Procédure machine : 39 s** (script, de l'arrêt à la lecture des sources). **RTO opérationnel : 28 min environ** — 5 de prise en compte, 5 de qualification, 3 de décision, 3 de récupération et déchiffrement de l'archive, 2 de procédure, 10 de vérification — contre 30 min visés. L'astreinte ne décide pas en 39 s : c'est ce RTO-là qui compte. Sur un poste neuf, il faut ajouter les images, le dépôt, les certificats et les secrets ; ce cas n'a pas été testé.
+
+# Stratégie de sauvegarde
+
+- **Stack arrêté** (`podman compose stop`, 4 s) : archive cohérente, aucun fichier à moitié écrit.
+- `podman volume export` des cinq volumes utiles : **782 Mo en 7,3 s**, SHA-256 de chaque archive, contrôle `sha256sum -c` avant tout sinistre.
+- **3-2-1, plus une copie hors ligne** : volumes en service, archive sur `nvme0`, seconde copie sur `nvme1` (autre disque physique), copie chiffrée **GPG AES-256** (9,9 s, déchiffrement vérifié). Rétention proposée : 7 quotidiennes, 4 hebdomadaires, 6 mensuelles ; l'immuabilité reste à outiller.
+- **Séparer les droits** : le compte qui sauvegarde ne doit pas pouvoir supprimer les archives. Non fait ici, donc assumé en limite.
+- **Clés et documentation hors du système** : phrase GPG, procédure, contacts et mots de passe dans un gestionnaire et sur support hors ligne, lisibles quand le poste est détruit.
+- Ce qui n'est **pas** dans les archives : secrets et certificats (sur le poste), dépôt git, images de conteneurs.
+
+# Restauration testée
+
+Procédure exécutée dans cet ordre : contrôle des archives → `down -v` → `up -d` → `stop` → **vidage des volumes** → `import` des cinq volumes → `start` → attente que Grafana, Loki et Prometheus répondent.
+
+**Piège 1, celui du cours, vérifié** : un volume neuf créé sans démarrer appartient à root ; Grafana (uid 472) ne peut plus écrire à côté de `grafana.db` — « attempt to write a readonly database ». D'où le `up -d` avant l'import.
+
+**Piège 2, découvert pendant le test** : `podman volume import` **ne supprime pas** les fichiers déjà présents. Le `up -d` initial écrit des segments WAL neufs ; l'import ajoute les anciens : `segments are not sequential`, Loki et Prometheus redémarrent en boucle. L'import avait pourtant rendu 0. **Une restauration est réussie quand le service répond et que les données sont là, pas quand la commande passe.**
+
+| Étape | Durée |
+|---|---|
+| arrêt, `down -v` | 12 s |
+| `up -d` (droits des volumes) | 3 s |
+| `stop` | 11 s |
+| vidage des volumes | < 1 s |
+| import des 5 volumes (782 Mo) | 1,2 s (mesure ms) |
+| `start` | 2 s |
+| attente des sources lisibles | 9 s |
+| **total** | **39 s** |
+
+Vérifications contre les empreintes prises avant le sinistre : connexion au compte Grafana ; **trois règles** présentes, dont la provisionnée (survit à la perte du volume) et les deux en base (restaurées) ; six dashboards ; **40 × 401 restaurés**, horodatés 15:34:34Z, avec `request_uri`, statut et agent ; blocs Prometheus **identiques à l'octet** (193 513 373 o) ; neuf messages Mailpit. Le dixième, l'alerte de l'incident envoyée à 15:42:20, est perdu : c'est le RPO en action.
+
+# Limites
+
+1. Les deux copies restent sur le même poste et sous le même compte : un attaquant qui obtient ce compte efface tout ; OneDrive synchronise les suppressions, ce n'est pas immuable.
+2. Aucune copie hors site n'a été réellement exécutée ; la copie cloud n'est ni hors ligne ni immuable.
+3. La phrase GPG est sur le même disque : le chiffrement protège une archive volée, pas un poste détruit.
+4. Sauvegarde à froid : 12 s d'indisponibilité ici, inacceptable pour un service 24/7 ; aucun instantané à chaud n'a été testé.
+5. Pas d'automatisation ni de contrôle de fraîcheur : le RPO dépend d'un rituel manuel.
+6. Restauration non testée sur un poste neuf : images, certificats, htpasswd, secrets et dépôt ne sont pas couverts ; le RTO réel y est inconnu.
+7. Pas de restauration à un instant précis (PITR) : on perd tout depuis la dernière archive.
+8. La reprise ne traite pas la cause : socket Podman filtré mais présent, cAdvisor privilégié, poste non segmenté ; l'attaquant peut revenir.
+9. Périmètre : Juice Shop, poste, DNS et fichier hosts, SIEM et rétention légale exclus. Le sabotage est simulé : un chiffrement réel abîmerait aussi les en-têtes que nous avons copiés.
+
+# Annexe A: Chronologie et empreintes
+
+**Chronologie (UTC).**
+
+| Temps | Evennement | Heure mesuré de l'event
+|---|---|---|
+| T+0 | brute-force, 40 × 401 en 1,9 s | 15:34:32 |
+| T+3min | empreintes de référence | 15:37:20 |
+| T+5min | sauvegarde (782 Mo, 7,3 s)| 15:39:13 |
+| T+7min | sabotage définitif, historique vide, Loki debout, Alloy arrêté| 15:41:24 |
+| T+7min | règle de silence en `firing`| 15:41:50 |
+| T+8min | préservation des `.locked` (141 fichiers, 14 Mo)| 15:42:11 |
+| T+8min | e-mail d'alerte| 15:42:20 |
+| T+9min | restauration n° 1, échec en boucle| 15:43:34 |
+| T+11min | restauration n° 2| 15:45:34 |
+| T+12min | sources lisibles (procédure 39 s)| 15:46:13 |
+| T+12min | vérifications.| 15:46:17 |
+
+| Indicateur | Avant (15:37) | Après (15:46) | Lecture |
+|---|---|---|---|
+| Lignes nginx sur 7 j | 82 | 137 | 82 restaurées + les nouvelles depuis la reprise |
+| 401 sur `/rest/user/login` | 40 | **40** | preuve de l'attaque retrouvée à l'identique |
+| Blocs Prometheus | 193 513 373 o | **193 513 373 o** | identique à l'octet |
+| Séries Prometheus | 17 130 | 12 126 | recomptées au démarrage, avant le 1er scrape complet |
+| Règles d'alerte | 3 | **3** | une provisionnée, deux en base |
+| Dashboards | 6 | **6** | provisionnés |
+| Messages Mailpit | 9 | 9 | le 10e (alerte de l'incident) est perdu : RPO |
+| Volume `grafana-data` | 606 801 701 o | 606 805 797 o | données + écritures de reprise |
+
+# Annexe B: Usage de l'IA
+
+Outil : LM studio, modèle DeepSeek V4.1 Flash.
+
+
+| Prompt | Gardé | Rejeté |
+|---|---|---|
+| lis ce qu'il faut faire et propose moi un plan de mise en oeuvre | la démarche et le caneva | le brute-force qu'était proposé dans le support de cours|
+| j'aimerais un autre sujet plus intéressant | le premier plan proposait le brute-force, écarté au profit d'un scénario qui relie playbook et DR ||
+| Comment pourrais-je procéder pour la mise en place | la structure du playbook et du DRP, les requêtes LogQL, les scripts de sauvegarde et de restauration |toute valeur non chronométrée et non reproductible. Les mesures, captures et journaux figurent dans le cahier de laboratoire.|
+| Corrige l'orthographe et la syntaxe du présent rapport | Certaines reformulation | Pas toutes les reformulations |

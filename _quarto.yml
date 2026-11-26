@@ -3,6 +3,7 @@ project:
   render:
     - "*.qmd"
     - "labos/*/*.qmd"
+    - "labos/intervention/*/*.qmd"
 
 website:
   title: "Cahier de laboratoire"
@@ -45,8 +46,15 @@ website:
           - labos/chapitre-03/activite-12.qmd
       - section: "Chapitre 4"
         contents: labos/chapitre-04/*
+      - section: "Chapitre 5"
+        contents:
+          - labos/chapitre-05/activite-13.qmd
       - section: "Interventions"
-        contents: labos/intervention/*
+        href: labos/intervention/index.qmd
+        contents:
+          - labos/intervention/Linder1/activite-Linder-1.qmd
+          - labos/intervention/Linder2/activite-Linder-2.qmd
+          - labos/intervention/Roth1/activite-Roth-1.qmd
 
   # Annotations inline : le lecteur souligne un texte et annote dans la marge.
   comments:

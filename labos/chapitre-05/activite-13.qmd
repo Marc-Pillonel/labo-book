@@ -1,0 +1,244 @@
+---
+title: "Activité 13"
+subtitle: "Playbook et DRP du stack d'observabilité"
+date: "2026-11-21"
+format: html
+---
+
+**Binôme :** Marc Pillonel et Manuel Vieira Rochat. Travail réalisé le 21 novembre 2026 sur le stack `stack-04` du module Observabilité.
+
+## Objectifs
+### Préambule
+La conférence donnée par Mme.Roth vendredi 13 novembre durant la matinée, nous a permis de comprendre ce qu'est un playbook d'un point de vue théorique et la mise en contexte nous a été présenté par l'intervant Vincent Duvanel.
+
+### Listes des objectifs
+1. Écrire un **playbook** exécutable pour une alerte sur un sujet libre de notre choix, basé sur notre stack-04, selon la structure du cours : déclencheur et gravité, rôles, vérifications, confinement et preuves, communication, critère de fin et retour d'expérience.
+2. Établir **l'inventaire et l'impact** du stack : ce que `podman compose down -v` détruit, ce qui survit, et ce que chaque perte coûte à l'activité (BIA réduit).
+3. Fixer et **justifier un RPO et un RTO** par volume, en les rattachant à un MTD, et distinguer RPO, fréquence et rétention.
+4. Définir une **stratégie de sauvegarde** : 3-2-1, copie hors ligne ou immuable, chiffrement, rétention, séparation des droits, clés accessibles hors du système.
+5. **Exécuter une restauration réelle**, la chronométrer et la vérifier contre des empreintes prises avant le sinistre.
+6. Écrire les **limites** du plan : ce qu'il ne couvre pas, et pourquoi.
+
+Le fil conducteur : une alerte de silence, un historique de journaux détruit, une restauration mesurée. Le playbook répond, le DRP reprend ; le playbook dit quand passer au DRP.
+
+## Choix du scénario
+
+Le cours imposait de traiter l'alerte de brute-force ; le devoir demande un autre sujet. Trois pistes ont été examinées sur notre stack avant d'en retenir une.
+
+| Option | Principe | Ce qu'elle démontre | Verdict |
+|---|---|---|---|
+| **A. « Les journaux se sont tus »** | Effacement de l'historique Loki et arrêt de la collecte, avec note de rançon | Un playbook qui qualifie (panne ou destruction ?) et qui débouche sur une reprise mesurée | **Retenue** |
+| B. Prise de contrôle du compte Grafana | Un attaquant modifie les règles, les comptes et les tableaux de bord | La détection d'une compromission de l'outil de supervision | Écartée : presque rien à restaurer, le playbook ne mène pas naturellement au DRP |
+| C. Fuite via `/ftp` et `/encryptionkeys` | Exfiltration de fichiers depuis Juice Shop | La détection d'une fuite, la notification, la conformité | Écartée : scénario de fuite, aucune reprise à mesurer sur le stack |
+
+Cinq critères ont guidé le choix :
+
+1. **Relier le playbook et le DRP** : l'alerte doit être le déclencheur d'une reprise, pas une fin en soi (RS.MA-05).
+2. **Être mesurable** : une restauration réelle, avec des durées et des empreintes comparables.
+3. **Être reproductible** : des commandes que le binôme peut rejouer et que le correcteur peut relire.
+4. **Exploiter le stack** : Loki, Alloy, Grafana et Prometheus, pas seulement Juice Shop.
+5. **Rester distinct du brute-force** : le scénario imposé en cours ne doit pas être recyclé.
+
+L'option A est la seule qui satisfait les cinq : elle utilise les trois briques du stack, elle produit une perte de données réelle et vérifiable, et elle oblige à répondre à la question la plus difficile d'un incident — *le service est debout, donc tout va bien ?* Les options B et C décrivent des attaques, mais ne laissent presque rien à restaurer ; le DRP y serait un exercice de style.
+
+## Identification des métiers pertinents
+
+| Métier | Ce qu'il fait du playbook et du DRP | Ce que nos documents lui apportent |
+|---|---|---|
+| **Analyste SOC / astreinte** | Reçoit l'alerte, trie, qualifie, confine, préserve les preuves | Un déclencheur explicite, quatre requêtes prêtes, un discriminant entre panne et destruction, des critères de gravité |
+| **Ingénieur SRE / plateforme** | Maintient Loki, Alloy, Grafana ; décide de couper ou de restaurer ; exécute le DRP | L'inventaire, l'ordre de reprise, la procédure de restauration testée et ses deux pièges |
+| **Responsable d'astreinte** | Décide de l'escalade, du passage au DRP, de l'arrêt d'un service | Des rôles nommés, des délais (15 min), un critère de passage au DRP (RS.MA-05) |
+| **DPO / juriste conformité** | Évalue l'annonce au PFPDT, la rétention, la minimisation | La nature des journaux (IP, agents), le critère d'application de la nLPD, la rétention proposée |
+| **Direction / communication** | Décide de communiquer, engage l'organisation | Un bloc de communication interne et externe, la position de ne pas payer, l'annonce OFCS sous 24 h si applicable |
+| **RSSI / architecte** | Arbitre les risques, les dépendances, les limites | Les limites assumées : même poste, même compte, pas de hors site, pas de PITR |
+
+## Déroulement
+
+### Mise en route, et un incident d'environnement
+
+Le démarrage de la stack-04 avec `podman compose up -d`, `podman-proxy` est passé *unhealthy*, donc `alloy`, `nginx`, `cadvisor` et l'exportateur nginx ne démarraient pas. Diagnostic : `podman exec` échouait avec `crun: write to /proc/self/oom_score_adj: Permission denied`. La session de travail a `oom_score_adj=200`, valeur que le noyau refuse de baisser sans `CAP_SYS_RESOURCE` ; Podman la transmet au conteneur, et crun ne peut pas la réécrire à l'`exec` — donc dans les *healthchecks*.
+
+Contournement local, sans modifier le `compose.yaml` du cours : un `compose.override.yaml` qui fixe `oom_score_adj: 210`, valeur supérieure, acceptée par le noyau. Après `down` puis `up -d`, onze conteneurs `Up` et `podman-proxy` *healthy*. Nous avons noté ce point parce qu'il fausse une restauration : un healthcheck qui échoue bloque les dépendances, et le symptôme ressemble à une panne applicative.
+
+### Mise en place du scénario
+
+Le scénario se joue en quatre étapes, toutes exécutées sur le poste. Les commandes sont données ici pour être rejouées ; les résultats sont dans les sections suivantes.
+
+**Étape 1 — fabriquer la preuve.** Les volumes ne contenaient que 20 lignes nginx sur sept jours : rien à détruire, donc rien à démontrer. Une attaque réelle laisse des traces ; nous les fabriquons avec un brute-force sur Juice Shop, dont les 401 seront la signature à retrouver après restauration.
+
+```bash
+for p in $(head -40 rockyou-20.txt); do
+  curl -sk -o /dev/null -w '%{http_code}\n' \
+    -X POST https://juiceshop.localhost:1443/rest/user/login \
+    -H 'Content-Type: application/json' \
+    -d "{\"email\":\"admin@juice-sh.op\",\"password\":\"$p\"}"
+done
+```
+
+**Étape 2 — armer la détection.** La règle de silence est provisionnée par fichier, pour survivre à la perte du volume Grafana :
+
+```yaml
+# grafana/provisioning/alerting/rules.yml (extrait)
+groups:
+  - orgId: 1
+    name: collecte
+    folder: detection
+    interval: 1m
+    rules:
+      - uid: silence-journaux
+        title: Silence des journaux nginx
+        condition: C          # seuil < 1
+        data:
+          - refId: A
+            datasourceUid: loki
+            model:
+              expr: 'sum(count_over_time({container="nginx"} [5m])) or vector(0)'
+              instant: true
+        for: 0s
+        noDataState: OK
+        notification_settings:
+          receiver: Mailpit
+```
+
+Le `or vector(0)` est le point clé : sans lui, l'absence de journal renvoie « pas de donnée », et la règle ne distingue pas un silence d'une absence de mesure. La condition `C` est le seuil `< 1`.
+
+**Étape 3 — effacer l'historique.** Le stockage Loki est renommé, pas supprimé : c'est réversible pour nous, et cela simule un chiffrement de fichiers.
+
+```bash
+podman stop loki
+podman unshare bash -c '
+  D=~/.local/share/containers/storage/volumes/observabilite_loki-data/_data
+  cd "$D"
+  for x in chunks compactor wal tsdb-shipper-active tsdb-shipper-cache rules rules-temp; do
+    [ -e "$x" ] && mv "$x" "$x.locked"
+  done'
+podman start loki
+```
+
+Une note de rançon (`LISEZMOI.txt`) est déposée dans le répertoire, pour que l'astreinte trouve un indice et pas seulement une absence.
+
+**Étape 4 — couper la collecte.** Sans cela, Alloy continue d'alimenter Loki et le silence n'existe pas.
+
+```bash
+podman stop alloy
+```
+
+Cette étape a révélé un effet non prévu, décrit plus bas : au redémarrage, Alloy a repoussé les journaux encore présents dans son tampon. L'ordre des opérations compte donc deux fois — pour l'attaquant comme pour le restaurateur.
+
+**Simulé et réel.** Le chiffrement est simulé par un renommage, aucun rançongiciel n'a tourné, et les fichiers `.locked` sont restés lisibles. En revanche, la disparition des journaux est réelle : Loki ne les sert plus, les requêtes sur sept jours ne renvoient plus rien, et l'alerte se déclenche. C'est cette moitié-là qui est mesurée dans la restauration.
+
+Les scripts complets sont dans `05_Repondre/preuves/lab/` (`empreintes.sh`, `sauvegarde.sh`, `restauration.sh`).
+
+### Fabriquer la preuve plutôt que l'attendre
+
+Nous avons lancé 40 tentatives toutes en 401. Loki en comptait bien 40 et la règle `bruteforce` de l'étape 4 passait en `firing` ; Mailpit recevait l'e-mail. Les journaux détruits puis restaurés contiendraient donc la preuve nominative d'une attaque : c'est ce qui rend la vérification concluante.
+
+### Empreintes de référence
+
+Avant tout, nous avons figé ce qui devrait se retrouver après restauration : lignes nginx (82), 401 sur le login (40), total tous conteneurs (5 270), séries Prometheus (17 130), stockage par blocs (193 513 373 octets), dashboards (6), messages Mailpit (9). Sans cette photographie, « restauré » n'est qu'une impression.
+
+### Deux règles, deux cycles de vie
+
+Nous avons ajouté une règle de silence, `Silence des journaux nginx`, **provisionnée par fichier** : `sum(count_over_time({container="nginx"} [5m])) or vector(0)`, condition `< 1`, évaluation chaque minute. Le `or vector(0)` évite le piège du « pas de donnée » vu à l'étape 4. Nous avons aussi créé `Loki indisponible` par l'API (`up{job="loki"} < 1`), donc en base. La différence compte pour le DRP : la règle en fichier survit à la perte du volume Grafana, la règle en base non. C'est un point d'inventaire, pas un détail.
+
+### Sauvegarde
+
+`podman compose stop` (4 s), puis `podman volume export` des cinq volumes utiles : 782 Mo en 7,3 s. SHA-256 de chaque archive, deux copies sur deux disques physiques distincts (`nvme0` via OneDrive, `nvme1` hors OneDrive), puis chiffrement GPG AES-256 de la copie hors OneDrive en 9,9 s, avec vérification du déchiffrement. Nous avons volontairement exclu `alloy-data` du raisonnement de reprise (l'état de collecte se reconstruit) tout en l'archivant pour ne pas fausser les empreintes.
+
+### Sabotage, et une surprise
+
+À 15:40:18, stockage Loki renommé (`chunks.locked`, `wal.locked`, `tsdb-shipper-*.locked`) et note de rançon déposée ; redémarrage, puis arrêt d'Alloy à 15:40:51. Surprise : les 40 × 401 sont réapparus dans un Loki vidé, **avec le même horodatage**. Les journaux étaient encore dans le tampon d'Alloy, qui les a repoussés au redémarrage. Deux conséquences : un attaquant qui veut effacer les journaux doit aussi vider le tampon du collecteur ; et un restaurateur doit démarrer Alloy **après** Loki, sinon il réinjecte des données dans un stockage à moitié restauré. Nous avons refait l'effacement Alloy arrêté : plus aucune série.
+
+L'alerte de silence est passée en `firing` en 26 s, sans attendre la fenêtre de 5 minutes, parce que la série elle-même avait disparu. L'e-mail est arrivé à 15:42:20. `up{job="loki"}` valait 1 et `up{job="alloy"}` 0 : le service était debout, l'historique avait disparu — exactement le cas où une supervision naïve dit que tout va bien.
+
+| Heure (UTC) | Événement |
+|---|---|
+| 15:34:32 | 40 tentatives de connexion, 40 × 401 en 1,9 s |
+| 15:37:20 | empreintes de référence figées |
+| 15:39:13 | sauvegarde des cinq volumes (782 Mo, 7,3 s) |
+| 15:40:18 | stockage Loki renommé, note de rançon déposée |
+| 15:40:51 | arrêt d'Alloy : plus aucune collecte |
+| 15:41:24 | second effacement, Alloy arrêté |
+| 15:41:50 | règle de silence en `firing` (26 s) |
+| 15:42:11 | préservation des preuves (141 fichiers, 14 Mo) |
+| 15:42:20 | e-mail d'alerte dans Mailpit |
+| 15:45:34 | restauration corrigée |
+| 15:46:13 | Grafana, Loki et Prometheus lisibles (procédure 39 s) |
+| 15:46:17 | vérifications contre les empreintes |
+
+### Préserver avant de restaurer
+
+Avant toute reprise, nous avons copié les répertoires `.locked` et la note dans un dossier de preuves : 141 fichiers, 14 Mo, manifeste SHA-256. Restaurer écrase l'état actuel ; une preuve non copiée est une preuve perdue.
+
+### Restauration n° 1 : l'échec instructif
+
+Procédure du cours : `down -v`, `up -d`, `stop`, `import`, `start`. Les imports ont rendu 0 en une seconde, Grafana répondait, et nous aurions pu conclure. Mais Loki et Prometheus redémarraient en boucle : `get segment range: segments are not sequential`. Cause : `podman volume import` **ne supprime pas** les fichiers déjà présents ; le `up -d` initial avait écrit des segments WAL neufs, l'import avait ajouté les anciens par-dessus. Le piège du cours (droits de la racine du volume) était évité, un second apparaissait. Leçon : une restauration est réussie quand le service répond **et** que les données sont là.
+
+### Restauration n° 2 : 39 s de procédure, vérifiée
+
+Procédure corrigée : `down -v` (12 s), `up -d` (3 s), `stop` (11 s), **vidage des volumes** en préservant la racine (< 1 s), import (1,2 s, mesure ms), `start` (2 s), attente que Grafana, Loki et Prometheus répondent (9 s). Total : **39 s**.
+
+Vérifications : connexion au compte Grafana ; trois règles, dont la provisionnée ; six dashboards ; **40 × 401 restaurés**, horodatés 15:34:34Z avec `request_uri`, statut et agent ; blocs Prometheus identiques à l'octet ; neuf messages Mailpit. Le dixième, l'alerte de l'incident, est perdu : le RPO en action, 2 min 11 s après la sauvegarde.
+
+### Du temps de script au RTO
+
+Les 39 s ci-dessus sont un **temps de procédure machine**, pas un RTO. Un RTO part de l'alerte et inclut l'humain. En reconstituant le scénario d'astreinte, on obtient :
+
+| Étape humaine | Durée |
+|---|---|
+| Prise en compte de l'alerte | 5 min |
+| Qualification (P1, note de rançon, absence de séries) | 5 min |
+| Décision et appel du responsable | 3 min |
+| Récupération de l'archive hors ligne et déchiffrement GPG | 3 min |
+| Procédure machine | 2 min |
+| Vérifications contre les empreintes | 10 min |
+| **RTO opérationnel** | **28 min** |
+
+Les 2 min de procédure correspondent aux 39 s mesurées, arrondies et majorées. Les 28 min tiennent sous la cible de 30 min, mais restent un scénario : seule la procédure machine a été chronométrée.
+
+### Ce que nous n'avons pas fait
+
+Nous n'avons pas testé la restauration sur un poste neuf (images, certificats, htpasswd, secrets, dépôt), ni une sauvegarde à chaud, ni une copie hors site réelle, ni une automatisation par minuterie. Ces manques sont dans les limites du devoir, pas cachés.
+
+## Résultats
+
+| Indicateur | Avant | Après | Lecture |
+|---|---|---|---|
+| Lignes nginx / 7 j | 82 | 137 | 82 restaurées + nouvelles |
+| 401 sur le login | 40 | 40 | preuve retrouvée |
+| Blocs Prometheus | 193 513 373 o | 193 513 373 o | identique à l'octet |
+| Règles / dashboards | 3 / 6 | 3 / 6 | restaurés |
+| Messages Mailpit | 9 | 9 | 10e perdu (RPO) |
+| RPO mesuré / RTO opérationnel | — | 2 min 11 s / 28 min environ (dont 39 s de procédure) | contre 1 h et 30 min visés |
+
+Les résultats détaillés et leur interprétation ne peuvent évidement pas être transmit dans la présente activité car ce repos étant public, il serait délicats de rendre ces informations public.
+
+Le rendu du devoir, le playbook est accessible par le lien suivant: [Playbook](devoir.qmd)
+
+## Usage de l'IA
+
+**Outil et modèle.** LM Studio, modèle DeepSeek V4.1 Flash. L'assistant a founris les commandes sur le poste, que nous avons éxécuté, et aider à rédigé les livrables à partir des mesures.
+
+**Prompts, verbatim.**
+
+1. « dans le dossier decks, il a la présentation et le devoir à faire, devoir.txt est plus explicite. le dossier stack-04 est la cible du devoir. lis ce qu'il faut faire et propose moi un plan »
+2. « 1. Le groupe: Marc pillonel et manuel vieira rochat, 2. j'aimerais un autre sujet plus intéressant, 3. quarto/markdown, 4. tu rédige tous »
+3. « 1. oui l'option A, 2. tu peux le faire, 3. fait le aussi lui il changera, 4. va pour les deux option et GOOOOO »
+
+**Jugement, et ce que nous en avons gardé, corrigé ou rejeté.**
+
+- Le premier plan proposait le brute-force, l'alerte imposée en cours. Nous l'avons **rejeté** : il ne reliait pas le playbook au DRP. Nous avons choisi « les journaux se sont tus », qui fait du playbook le déclencheur de la reprise.
+- Le plan annonçait « restauration de l'ordre de la minute ». Nous l'avons **corrigé** en mesurant : 39 s de procédure machine, et 23 s pour une restauration qui échoue. Puis nous avons **distingué** ce temps du RTO humain (28 min environ) : un script ne décide pas, ne récupère pas l'archive et ne vérifie pas.
+- La procédure de restauration du cours a été **corrigée** après l'échec `segments are not sequential` : ajout du vidage des volumes avant l'import. C'est la contribution la plus utile du travail.
+- L'hypothèse « les volumes contiennent les logs de l'attaque » était fausse (20 lignes). Nous avons **corrigé** en fabriquant la preuve par un brute-force réel.
+- Nous avons **gardé** la structure du playbook et du DRP, les requêtes LogQL, les scripts de sauvegarde et de restauration, et l'annexe des empreintes.
+- Nous avons **rejeté** toute affirmation non mesurable : pas de capture d'écran inventée, pas de détail sur un poste neuf non testé ; le RTO opérationnel est annoncé comme un scénario explicite, jamais comme une mesure.
+
+**Ce que nous n'avons pas délégué.** Les décisions de périmètre et de scénario, l'exécution destructive (`down -v`), la lecture des résultats et la validation des chiffres. L'assistant propose et exécute ; le binôme décide et vérifie. La trace complète figure aussi en annexe du devoir.
+
+## Références
+
+- NIST, *SP 800-61r3*, avril 2025 ; NIST CSF 2.0 (`RS.MA-05`, `RC.RP`).
+- CISA, *#StopRansomware Guide* : sauvegardes hors ligne, chiffrées, testées ; ne pas payer.
+- Documentation Podman : `podman volume export`, `podman volume import` ; documentation Grafana Alerting ; documentation Loki (LogQL, `vector(0)`).
+- Supports du cours : `decks/01-reponse-drp.html`, `decks/complement-playbook-et-drp.html`, deck de l'étape 4 (détection).

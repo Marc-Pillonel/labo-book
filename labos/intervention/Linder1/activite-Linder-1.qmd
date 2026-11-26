@@ -1,5 +1,5 @@
 ---
-title: "Étude de cas 2022"
+title: "Intervention Linder 1"
 subtitle: "L'attaque de l'école HE-Arc"
 date: "2026-10-02"
 ---
@@ -24,18 +24,9 @@ comptes. Les comptes à privilèges sont peu nombreux, mais leur compromission a
 
 ## 2. Vocabulaire
 
-| Terme | Définition |
-|---|---|
-| **Eternity Team** | Groupe criminel cité pendant l'intervention, actif comme modèle de malware-as-a-service |
-| **Compte à privilèges** | Compte disposant de droits élevés sur un système ou un service ; sa compromission donne un accès transversal |
-| **Priorité de mise en place de service** | Ordre dans lequel les services sont rétablis, arbitré entre criticité métier et dépendance technique |
-| **EDR** | *Endpoint Detection and Response*. Surveille un poste ou un serveur (processus, comportements suspects) et peut réagir localement : isoler la machine, arrêter un processus |
-| **MFA** | *Multi-Factor Authentication*. Authentification exigeant plusieurs facteurs de preuve indépendants |
-| **Attaque par opportunité** | Attaque menée sans cible identifiée, profitant d'une faille exposée |
-| **PIM** | *Privileged Identity Management*. Gère le cycle de vie des identités à privilèges : création, élévation, expiration |
-| **PAM** | *Privileged Access Management*. Composant par lequel les administrateurs doivent obligatoirement passer pour accéder aux serveurs critiques, avec traçabilité et session enregistrée |
-| **SOC** | *Security Operations Center*. Équipe et plateforme chargées de la supervision, de la détection et de la qualification des alertes |
-| **NCSC** | *National Cyber Security Center*. Centre national de cybersécurité, à distinguer de l'OFCS pour la Suisse |
+Le vocabulaire de cette intervention (Eternity Team, compte à privilèges, EDR,
+MFA, PIM, PAM, SOC, NCSC…) est regroupé avec celui des autres interventions dans
+le [vocabulaire centralisé](../index.qmd#vocabulaire).
 
 ## 3. Chronologie de l'attaque
 

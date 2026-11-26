@@ -1,0 +1,161 @@
+---
+title: "Notes : Pascal Linder 2"
+subtitle: "Prise de notes personnelles"
+date: "2026-11-13"
+---
+
+Notes prises pendant l'intervention de Pascal Linder, chargé de sécurité à la HE-Arc.
+
+::: {.callout-note}
+# Comment tendre vers un SOC
+
+---
+
+## Slide 1 : Titre
+* **Sujet :** Comment tendre vers un SOC (*Security Operations Center*)
+
+---
+
+## Slide 2 : Remise dans le bain – Topologie réseau
+* **Réseau 1 (Pédagogie) :**
+  * Données pédagogiques
+  * Accès authentifié $\rightarrow$ Firewall $\rightarrow$ Internet
+  * Mail & DNS $\rightarrow$ Firewall $\rightarrow$ Internet
+* **Réseau 2 (Administratif) :**
+  * Données administratives & postes de travail
+  * Accès authentifié et sécurisé (Login + PC portable)
+* **Accès externes :**
+  * **VPN :** Accès depuis Internet
+  * **BYOD :** Portables personnels (isolés sur un réseau différent)
+* *(Photo de la topologie)*
+
+---
+
+## Slide 3 : Rappel de l'incident – Mail de rançon
+* *(Photo du mail de rançon)*
+* **Hébergement :** Mail hébergé sur Proton.
+* **Intox / Mensonge :** L'attaquant prétend avoir téléchargé 2 To de données (ce qui est faux).
+* **Partie "WHAT TO DO" :** Section incohérente (probablement un mail générique copié-collé).
+
+---
+
+## Slide 4 : Analyse de l'attaque
+* *(Photo en bas à gauche)*
+* **Persistance :** L'attaquant aurait dû créer une nouvelle porte d'entrée (*backdoor*) avant de lancer l'attaque, mais il n'a jamais pu ou voulu la mettre en place.
+* **Nature :** "Attaque par opportunisme".
+* *(Tableau à droite)*
+  * **Vecteur le plus utilisé :** Exploitation de vulnérabilités (exemple : *PHP to shell*).
+  * **Évolution avec l'IA :** On observe un pic de ces attaques grâce à l'IA, mais avec une courbe logarithmique (tendance à la stagnation).
+
+---
+
+## Slide 5 : Premières mesures de remédiation
+* **Isolation des réseaux :** Certains ont accès à Internet, d'autres non ; mise en place de connexions unidirectionnelles.
+* **Modification du VPN :** Blocage géographique (plus possible de se connecter depuis n'importe quel pays).
+* **Ajouts sécuritaires :** Déploiement du **MFA** (authentification multifacteur), **EDR** (*Endpoint Detection and Response*) et **PIM** (*Privileged Identity Management*).
+
+---
+
+## Slide 6 : Sécurisation de l'infrastructure & Logs
+* *(Photo)*
+* **Firewall (150 à 200 serveurs) :**
+  * Micro-segmentation (les serveurs ne peuvent pas communiquer entre eux sans application commune).
+  * Fermeture de tous les ports non utilisés.
+* **Ajout d'un système de logs (SIEM) :** Suite à l'attaque, centralisation (*repository*) de tous les logs provenant de multiples sources dans une console unique (le SIEM) pour corréler et extraire des informations.
+
+---
+
+## Slide 7 : Limites de l'ancienne console (SIEM)
+* *(Photo de l'ancienne console — qui n'est plus utilisée en interne aujourd'hui)*
+* **Objectif :** Réduire la surface d'attaque (éléments visibles sur la photo).
+* **Résumé de l'intervention (Limites de l'outil) :**
+  * **Manque de clarté :** Le SIEM classe les alertes par gravité (risque critique, haut, moyen), mais cette classification reste subjective à l'outil et peu parlante en réalité.
+  * **Surcharge de travail :** L'équipe recevait **30 à 40 alarmes par jour** (en disant « c'est peut-être grave, peut-être pas »). Chercher manuellement l'origine et la nature de chaque alerte demandait un temps colossal.
+  * **Manque d'effectif :** Le service informatique ne dispose que de **1,5 EPT** (*Emploi à Plein Temps*, soit 150 % : un employé et demi à 100 %) dédié à la sécurité. Il est humainement impossible de traiter ce volume quotidien d'alertes avec cet effectif.
+
+---
+
+## Slide 8 : Tableau de bord du SIEM
+* *(Photo du tableau de bord de l'ancien SIEM)*
+* **Résumé de l'intervention :** Ce tableau de bord (capturé juste avant la migration) affichait une liste d'incidents avec de nombreux onglets techniques, mais restait trop complexe et insuffisant pour une analyse rapide au quotidien.
+
+---
+
+## Slide 9 : Définition des besoins (Le cahier des charges idéal)
+* *(Photo de la liste des besoins)*
+* **Résumé de l'intervention :**
+  * Le SIEM reste utile comme base de stockage (*repository*) des logs, mais il fallait une surcouche d'analyse pour pallier le manque de personnel.
+  * **Surveillance 24h/24 et 7j/7 :** Les cyberattaques ne se produisent pas uniquement pendant les heures de bureau (besoin de réactivité la nuit et le week-end).
+  * **Assistance complète :** Besoin d'aide pour **comprendre** les incidents et pour la **remédiation** (comment réparer).
+  * **Intégration de l'existant :** Ne pas empiler un outil isolé de plus, mais corréler tous les logs des outils déjà en place au même endroit.
+  * **Expertise externe & anticipation :** Avoir l'avis d'experts externes en cybersécurité et une vision d'avenir sur les menaces.
+  * **Synthèse :** Optimiser les ressources internes grâce à une surveillance continue et proactive correspond exactement à la définition d'un **SOC**.
+
+---
+
+## Slide 10 : Définition et fonctionnement d'un SOC
+* **Définition :** *Security Operations Center*. Une équipe d'analystes humains accompagnée d'outils qui surveille en permanence les systèmes d'information pour détecter, analyser et répondre rapidement aux incidents.
+* **Résumé de l'intervention (Les degrés d'action sur un poste vérolé) :**
+  * **Niveau 1 (Alerte simple) :** Le SOC appelle l'équipe interne pour signaler que le poste XY est infecté.
+  * **Niveau 2 (Action directe / Remédiation) :** Le SOC isole immédiatement le poste en le coupant du réseau, informe l'équipe interne en justifiant son action, puis enquête pour vérifier si le poste a contaminé d'autres serveurs ou ressources.
+
+---
+
+## Slide 11 : La démarche d'acquisition (Marché public)
+* *(Photo du processus)*
+* **Résumé de l'intervention :**
+  1. **Inventaire de l'existant :** Lister tout le parc logiciel déjà en place (bien maîtrisé en interne).
+  2. **Liste des besoins et compatibilité :** Définir les attentes en s'assurant que le SOC s'intègre avec les produits existants.
+  3. **Étude de marché :** Comparer les offres (localisation des équipes en Suisse ou à l'étranger, hébergement des données en Suisse ou non, stockage des logs inclus ou facturé en supplément). *Piège évité :* certaines solutions (comme *Microsoft Sentinel*) facturent l'ingestion, la rétention et la recherche des logs, ce qui fait exploser la facture finale.
+  4. **Constat budgétaire & Marché public :** Les prix vont du simple logiciel amélioré à des offres dépassant **1 million de CHF sur 5 ans** (avec présence physique). L'école étant une entité publique, le dépassement du seuil financier oblige à lancer un **appel d'offres de marché public**.
+  5. **Cahier des charges pondéré :** Attribution d'un poids (note/pourcentage) à chaque besoin et intégration des contraintes (notamment l'échéance des licences actuelles pour éviter un double renouvellement). *(Certains prestataires ont renoncé à répondre car ils se savaient trop chers)*.
+  6. **Analyse des 11 offres reçues :** Environ **3 heures d'analyse par offre** pour comparer des architectures très différentes (EDR, stockage, équipes).
+  7. **Adjudication :** Attribution obligatoire au soumissionnaire ayant obtenu le plus de points (la solution retenue n'est donc pas forcément le "coup de cœur" initial, mais le travail de pondération en amont a permis de cibler une très bonne solution).
+
+---
+
+## Slide 12 : La solution retenue – Sophos
+* *(Photo du dashboard Sophos)*
+* **Résumé de l'intervention :**
+  * Le choix s'est porté sur **Sophos** (un éditeur historique d'antivirus qui a évolué vers les services SOC/MDR).
+  * **Analyse visuelle :** Le tableau de bord de Sophos ressemble beaucoup à celui de l'ancien SIEM. Le vrai changement ne se situe pas dans l'interface graphique, mais dans le service humain et l'intelligence d'analyse derrière.
+
+---
+
+## Slide 13 : Intégration des sources (Les "plus" techniques)
+* *(Photo de la page d'intégration)*
+* **Résumé de l'intervention :**
+  * **Centralisation :** Le SOC Sophos permet d'intégrer et de corréler les logs de presque tout l'écosystème existant:
+    * L'environnement **Microsoft**
+    * **Cisco Umbrella / Secure Client** (filtrage)
+    * **Cisco ISE** (séparation des réseaux)
+    * Le **firewall périmétrique** et les **systèmes de sauvegarde**
+  * **Filtrage humain :** Tous les incidents remontés sont traités directement par des analystes de chez Sophos (`@sophos`), et non plus par l'équipe de l'école. Ils éliminent les faux positifs et ne contactent l'école (via une liste d'appels d'urgence) qu'en cas de menace réelle.
+
+---
+
+## Slide 14 : Exemple d'alerte et fonctionnement collaboratif
+* *(Photo d'un mail d'avertissement réel de Sophos)*
+* **Résumé de l'intervention :**
+  * **Un travail prémâché :** L'équipe reçoit très peu de mails grâce au tri en amont. Chaque mail est divisé en 3 sections claires:
+    1. *Analyse :* Ce qui s'est passé, utilisateur concerné, IP, machine.
+    2. *Recommandations :* Marche à suivre précise étape par étape (si l'activité est légitime ou non), avec support direct par mail/téléphone.
+    3. *Détails techniques :* Fichiers impactés et analyse approfondie.
+  * **Bonus du terrain :** L'expertise cyber de Sophos combinée à la connaissance fine du réseau et des utilisateurs par l'équipe de l'école permet de résoudre les incidents très rapidement.
+  * **Mode SOC Collaboratif :** Sophos informe l'école en priorité, mais si personne ne répond (nuit/week-end), Sophos a l'autorisation d'agir (isoler un poste, réinitialiser un mot de passe). *(Il existe aussi un mode 100 % géré pour les petites entreprises)*.
+  * **Tarification :** Abonnement sous forme de licences annuelles avec un engagement de **3 ans** (offrant des réductions, car au-delà de 3 ans l'informatique évolue trop vite). **Forfait fixe sans aucun surcoût**, même lors d'un mois avec une forte activité d'attaques.
+
+---
+
+## Slide 15 : L'amélioration continue (La roue sans fin)
+* *(Image de la roue de l'amélioration continue)*
+* **Résumé de l'intervention :**
+  * **Principe :** Cycle permanent (*Planifier $\rightarrow$ Mettre en place $\rightarrow$ Tester $\rightarrow$ Corriger*) sans début ni fin. Souscrire un SOC est la meilleure solution aujourd'hui, mais il faudra la remettre en question dans 3 ans.
+  * **Bilan sur le Cloud (SaaS) :** Déplacer la messagerie dans le cloud après l'attaque a permis de redémarrer vite et de réduire la maintenance des serveurs. *Inconvénient observé le jour même :* en cas de panne chez Microsoft, l'équipe interne est totalement impuissante. *Stratégie retenue :* garder certains outils en SaaS (messagerie, Teams), mais conserver les données critiques en local (*on-premise*).
+  * **Chantiers et tests menés :**
+    * **Pentests (tests d'intrusion) :** Informatiques (interne/externe) et **physiques** (ex. : un faux réparateur d'extincteurs en salopette qui tente d'obtenir à l'accueil la clé ouvrant la salle serveurs).
+    * **Audits et exercices :** Audits annuels **ISO**, exercices de crise ayant permis de créer des **fiches réflexes** par équipe, et débriefing après chaque incident.
+    * **Nettoyage AD :** Mise à jour et corrélation de l'*Active Directory* suite à la fusion de 4 écoles.
+  * **Les normes (prochaine séance du 18 décembre) :** Pour savoir quoi tester et vérifier si l'on est à la hauteur, on s'appuie sur des référentiels (normes **NIST**, **TIC**, etc.).
+
+:::

@@ -1,0 +1,245 @@
+---
+title: "Notes : Fabienne Roth 1"
+subtitle: "Prise de notes personnelles"
+date: "2026-11-13"
+---
+
+Notes prises pendant l'intervention de Fabienne Roth partie 1, Cheffe SOC chez Roche.
+
+::: {.callout-note}
+# Anatomie d'un SOC — Partie 1 (Fabienne Roth)
+
+## Introduction et Concept du SOC (Slides 1 à 13)
+
+### Slide 3 : Question d'introduction
+- **Question :** Combien de temps pensez-vous qu'un acteur malveillant (pirate/hacker) peut rester dans une entreprise sans être détecté (1h, 1j, 1 sem, 1 mois, 6 mois ou plus) ?
+- **Réponse :** C'est difficilement prédictible parce que cela dépend de deux facteurs :
+  - **L'infrastructure et le SOC :** La qualité des outils de détection et des alertes en place.
+  - **Le comportement de l'attaquant :** S'il est très bruyant ou s'il reste discret en faisant uniquement de l'observation/reconnaissance en attendant le bon moment pour frapper.
+
+### Slide 4 : Citation clé
+> « Il existe deux types d'entreprises : celles qui ont été compromises et celles qui ne le savent pas encore. »
+
+- **Principe :** Ne plus jamais être compromise n'existe pas. Une entreprise sera forcément compromise à un moment donné ; l'objectif du SOC est de le découvrir le plus rapidement possible.
+
+### Slide 5 : Sommaire du cours
+1. Qu'est-ce qu'un SOC ?
+2. Quelles sont les menaces ?
+3. Comprendre et identifier les menaces
+4. Bluff ou réalité ?
+5. ContiLeaks
+6. *(Partie suivante du cours : Réponse aux incidents, Défis et avenir du SOC, Gouvernance et métriques, Métiers du SOC, Q&A)*
+
+### Slide 6-7 : Définition de ce qu'est un SOC
+- **Security Operations Center (NIST SP 800-172) :** Point central interne (le QG ou la tour de contrôle) des opérations de sécurité et de défense réseau d'une entreprise. Il surveille, détecte, analyse et répond aux incidents en temps opportun (24/7) sur les *endpoints* (ordinateurs), serveurs, réseaux et instances cloud grâce à des équipes qualifiées et des outils collectant les événements.
+- **Discrétion :** La plupart du temps, l'entreprise n'entend pas parler du SOC, et c'est un bon signe (les incidents sont contenus silencieusement). Si un incident devient visible, c'est qu'il est majeur.
+- **Impact métier (exemple Roche) :** Les décisions du SOC dépendent toujours de l'activité de l'entreprise. Chez Roche, isoler toutes les machines du réseau bloquerait la production de médicaments et les machines de diagnostic en laboratoire, mettant en danger la vie des patients. Il faut donc trouver des solutions intermédiaires pour contenir la menace sans stopper la production.
+
+### Slide 8 : Que fait un SOC ? (Cycle continu)
+1. **Voir :** Collecter la visibilité via les logs (machines, réseau, cloud).
+2. **Détecter :** Repérer les signaux anormaux ou comportements suspects.
+3. **Analyser :** Évaluer le contexte pour décider s'il faut s'inquiéter ou ignorer.
+4. **Décider :** Choisir d'intervenir ou non.
+5. **Répondre :** Gérer et endiguer l'incident.
+6. **Apprendre :** Élément très important — rester humble, accepter la critique et adapter les détections en continu aux nouvelles techniques d'attaque.
+
+### Slide 9 : Les trois piliers d'un SOC
+- **Humains & IA :** Spécialistes techniques et opérationnels (analystes, ingénieurs en détection, intervenants CIRT) chargés d'interpréter le contexte métier, qualifier les alertes complexes et prendre les décisions critiques d'endiguement. L'IA assiste l'humain.
+  - *Continuité 24/7 :* Indispensable, car les pirates attaquent souvent les week-ends et jours fériés (notamment Noël) quand les équipes sont réduites.
+  - *Profils chez Roche :* Moyenne d'âge assez jeune (25-30 ans) avec des backgrounds techniques variés (anciens admins système/réseau, pentesters, et même un diplômé en criminologie pour les enquêtes internes).
+- **Processus :**
+  - *Playbooks :* Procédures opérationnelles (sorte de *checklists* / FAQ interne) définissant étape par étape quoi faire en cas d'incident (ex. phishing) pour garantir une réponse cohérente.
+  - *Matrices d'escalade :* Définissent quand et qui avertir au niveau supérieur (ex. prévenir le CISO en cas de *ransomware*) ainsi que les exigences légales.
+  - *Volumétrie (exemple Roche) :* Moyenne de ~300 incidents par mois (~10 incidents par jour), dont seulement 2 à 3 incidents graves par an nécessitant une escalade à la direction.
+- **Technologie :** Écosystème d'outils (SIEM pour les logs, EDR/XDR pour les *endpoints*, SOAR pour l'automatisation, flux de *Threat Intelligence*).
+- **Rôle clé :** En cas d'incident majeur, le SOC est le **chef d'orchestre** qui donne les instructions aux autres équipes IT (par exemple décider quand restaurer ou non les sauvegardes).
+
+### Slide 10-11 : Le concept *Assume Breach*
+- **La règle des 100 % :** La sécurité préventive (firewalls, antivirus, architectures) ne peut jamais être infaillible sur tous les systèmes et humains en tout temps.
+- **L'opportunisme de l'attaquant :** Une seule erreur suffit pour s'infiltrer : erreur humaine, mauvaise configuration, compromission d'un sous-traitant de confiance, ou **vulnérabilité Zero-Day**.
+  - *Zero-Day :* Notre pire ennemi. La vulnérabilité est découverte et exploitée avant que le fournisseur n'ait créé de correctif (patch) ; on ne peut rien faire préventivement à part tenter de détecter l'exploitation.
+- **La réalité moderne :** Les attaquants ne forcent plus les portes blindées ; ils utilisent des identifiants légitimes volés (achetés sur le *Dark Web*).
+- **Définition :** Considérer en permanence que l'attaquant est déjà présent sur le réseau ou qu'il parviendra à contourner les premières lignes de défense.
+
+### Slide 12 : La mission du SOC
+- **Réduire le *Dwell Time* :** Raccourcir au maximum le temps où l'intrus évolue furtivement avant d'être repéré (pour bloquer ses mouvements latéraux et son élévation de privilèges vers un compte admin).
+- **Limiter le rayon d'impact (*Blast Radius*) :** Isoler la menace au plus vite (ex. couper un poste infecté du réseau) avant qu'elle n'atteigne les actifs critiques (lignes de production, données personnelles).
+- **Orchestrer l'intervention lourde (CIRT / CSIRT) :** Mener l'investigation numérique approfondie et piloter le rétablissement sécurisé des systèmes critiques.
+- **Valider les contrôles en continu :** Vérifier que les alertes sont réellement déclenchées lorsqu'une barrière préventive est franchie (amélioration continue).
+- **Être proactif :** Anticiper les tactiques adverses et attaques futures (*Threat Intelligence*, *Threat Hunting*).
+
+### Slide 13 : Récapitulatif Chapitre 1
+- **Q1 :** Le SOC combine 3 piliers : Humains & IA, Processus et Technologie.
+- **Q2 :** Si une entreprise a les meilleurs outils mais personne ne traite les alertes le week-end, il manque le pilier **Humain et Processus** (rotation 24/7, piquet ou externalisation le week-end).
+
+---
+
+## Quelles sont les menaces ? (Slides 14 à 20)
+
+### Slide 14-15 : Typologie des menaces (*Threat Actors*)
+- **Menaces externes :** Tentatives d'intrusion, de sabotage ou d'extorsion orchestrées depuis l'extérieur de l'entreprise (exploits techniques, phishing, ingénierie sociale).
+- **Menaces internes (*Insider Threats*) :** Risques provoqués par une personne disposant d'accès légitimes (employé, prestataire, admin) par acte malveillant délibéré ou simple négligence.
+  - *Exemple malveillance (Roche) :* Un employé mécontent travaillant dans la sécurité physique a supprimé toutes les données de la base des badges aux États-Unis, empêchant tout le personnel d'entrer sur les sites le lendemain matin. Retrouvé via les logs d'authentification, géré avec les enquêteurs internes et le service juridique.
+  - *Exemple noyautage / espionnage (Roche) :* Détection de faux travailleurs (*fake workers*) nord-coréens embauchés aux États-Unis (parfois une autre personne passe l'entretien d'embauche) qui demandaient à travailler à distance et ne faisaient pas le travail demandé afin d'aspirer des accès et informations.
+
+### Slide 16 : Menaces externes (du moins intéressé au plus intéressé par l'entreprise)
+1. **Opportunistes / bots (intérêt très faible) :** Scans massifs automatisés des vulnérabilités exposées sur Internet (*zero-day*, configurations par défaut), sans cible précise.
+2. **Attaques par rebond (*Supply Chain Attacks*) :** Compromission d'un sous-traitant de confiance ou d'une dépendance logicielle utilisée par l'entreprise.
+3. **Hackers solitaires (*Script Kiddies*) / Hacktivistes (intérêt moyen) :** Motivés par la quête de notoriété, le défi technique (*ego-hacking*), la défiguration de sites web (*defacement*) ou une revendication idéologique/politique (ex. attaques contre l'industrie pharmaceutique durant le Covid).
+4. **Cybercriminalité organisée (*Ransomware-as-a-Service*) :** Motivée par l'argent. Ils étudient les bilans financiers et la police de cyber-assurance de la cible pour fixer une rançon payable. Pratiquent la **triple extorsion** :
+   - *Phase 1 :* Chiffrement des fichiers (*ransomware*).
+   - *Phase 2 :* Copie/exfiltration des données avec menace de publication sur le *Dark Web*.
+   - *Phase 3 :* Chantage à la dénonciation auprès des autorités (ex. NCSC en Suisse) pour déclencher de lourdes amendes légales.
+   - *(Politique face aux rançons : La règle générale chez Roche est de ne pas payer pour ne pas financer le crime organisé et éviter qu'ils reviennent, sauf dilemme éthique extrême où des vies de patients seraient immédiatement en danger).*
+5. **Groupes étatiques (APT - *Advanced Persistent Threats*, intérêt très élevé) :** Espionnage industriel, vol de propriété intellectuelle (formules de production), sabotage.
+
+### Slide 17 : Cybercriminalité organisée (*Ransomware-as-a-Service* - RaaS)
+- **Opérateurs / développeurs (20 % des gains) :** L'« entreprise » qui conçoit le code du *ransomware*, maintient l'infrastructure, le site de fuite (*data leak*) sur le *Dark Web* et la plateforme de négociation en cryptomonnaies.
+- **Affiliés / hackers de terrain (80 % des gains) :** Les « clients » qui louent l'accès au *ransomware*, pénètrent les réseaux des victimes (phishing, failles VPN, identifiants volés) et déploient le logiciel malveillant.
+
+### Slide 18 : Groupes étatiques (APT)
+- **Avancée (*Advanced*) :** Utilisation d'exploits *zero-day*, de *malwares* sur mesure et de techniques très furtives.
+- **Persistante (*Persistent*) :** Objectif d'espionnage à long terme ; l'attaquant reste discret durant des mois/années sans se faire repérer.
+- **Menace (*Threat*) :** Opérations financées et coordonnées par des gouvernements ou des agences de renseignement.
+
+#### « Jungle de nomenclature » des éditeurs :
+
+| Origine présumée | Mandiant / MITRE | CrowdStrike (animaux) | Microsoft (météo) |
+| :--- | :--- | :--- | :--- |
+| **Russie** | APT28 / APT29 | Fancy Bear / Cozy Bear | Forest Blizzard / Midnight Blizzard |
+| **Chine** | APT41 / APT1 | Wicked Panda / Comment Panda | Brass Typhoon / Silk Typhoon |
+| **Iran** | APT33 / APT35 | Charming Kitten | Mint Sandstorm |
+| **Corée du Nord** | APT38 / Lazarus | Labyrinth Chollima | Diamond Sleet |
+
+### Slide 19 : Menaces internes (*Insider Threats*)
+- **Malveillance interne :** Salarié mécontent ou sur le départ exfiltrant des secrets industriels ou sabotant des accès. *(Chez Roche, surveillance accrue lors des 3 périodes critiques : l'embauche, le préavis de départ et en cas d'enquête interne, dans le strict respect légal de la vie privée).*
+- **Négligence / erreur humaine :** Fuite involontaire de données (erreur de destinataire e-mail), clics sur des liens d'ingénierie sociale, contournement des règles de sécurité (*Shadow IT*, ex. désactiver un pare-feu sur conseil d'une IA).
+- **Compromission de comptes :** Vol d'identifiants via phishing ciblé ou *infostealer* ; le compte légitime devient un « insider » sans que son propriétaire soit malveillant.
+- **Noyautage :** Introduction volontaire d'agents dans une organisation pour la désorganiser, l'influencer ou en prendre le contrôle.
+
+### Slide 20 : Récapitulatif Chapitre 2
+- **Q3 (Documents confidentiels qui quittent l'entreprise) :**
+  - *A (envoi volontaire au concurrent)* = Malveillance interne
+  - *B (partage accidentel)* = Négligence / erreur humaine
+  - *C (compte volé utilisé par un pirate)* = Compromission de compte
+- **Q4 :** Oui, le SOC observe exactement les mêmes traces techniques (un compte légitime qui accède aux fichiers et les télécharge/envoie), d'où l'importance du contexte.
+
+---
+
+## Comprendre et identifier les menaces (Slides 21 à 30)
+
+### Slide 21-24 : TTP (*Tactics, Techniques & Procedures*)
+- **Tactiques (Pourquoi) :** L'intention tactique, l'objectif de l'attaquant à une étape donnée (ex. Accès initial, Élévation de privilèges, Mouvement latéral, Exfiltration).
+- **Technique (Comment) :** La méthode employée pour atteindre cet objectif (ex. *Pass-the-Hash*, Phishing avec pièce jointe, Script PowerShell).
+- **Procédures (Exécution) :** L'implémentation spécifique observée sur le terrain, la signature comportementale d'un groupe (ex. APT28 exécutant une commande PowerShell encodée en Base64 spécifique pour injecter une DLL en mémoire).
+- **Exemples concrets (Slide 24) :**
+  - *APT28 / Fancy Bear :* Initial Access $\rightarrow$ Spearphishing Attachment $\rightarrow$ Documents Word leurres avec macros malveillantes sur des thèmes géopolitiques.
+  - *Lazarus Group :* Initial Access $\rightarrow$ Spearphishing $\rightarrow$ Fausses offres d'emploi visant l'industrie crypto.
+  - *FIN7 :* Initial Access $\rightarrow$ Spearphishing Attachment $\rightarrow$ Factures piégées ciblant l'hôtellerie et la restauration.
+  - *Sandworm :* Impact $\rightarrow$ Data Encrypted for Impact $\rightarrow$ Malwares destructeurs (NotPetya) via outils d'admin Windows.
+  - *Conti :* Credential Access / Lateral Movement $\rightarrow$ OS Credential Dumping / Remote Services $\rightarrow$ Cobalt Strike, Mimikatz et comptes compromis.
+
+### Slide 25 : MITRE ATT&CK
+- Base de connaissances publique (`attack.mitre.org`) constamment mise à jour qui cartographie les TTPs réelles des attaquants.
+- **Permet au SOC de :**
+  - Comprendre l'adversaire et contextualiser ses comportements.
+  - Construire des règles et scénarios de détection.
+  - Évaluer la couverture de sécurité et repérer les angles morts.
+  - Guider le *Threat Hunting*.
+  - Structurer les investigations avec un langage commun.
+
+### Slide 26-27 : Cyber Threat Intelligence (CTI)
+- Discipline consistant à collecter, analyser et contextualiser des informations sur les cybermenaces pour orienter les décisions de sécurité.
+- **Permet de répondre à :**
+  - *Qui nous menace ?* Acteurs, motivations et cibles.
+  - *Comment opèrent-ils ?* TTPs.
+  - *Que rechercher et que renforcer ?* Indicateurs de compromission (IoCs), comportements suspects et mesures de protection.
+- **Acteurs du marché (Gartner Magic Quadrant 2026) :** Recorded Future, CrowdStrike, Google, ZeroFox, Group-IB, Flashpoint, etc.
+
+### Slide 28 : *Pyramid of Pain* (David J. Bianco, 2013)
+Modèle à 6 niveaux représentant l'effort (« la douleur ») imposé à l'attaquant lorsque le SOC détecte et bloque ses indicateurs (du plus trivial au plus difficile à changer pour le pirate) :
+1. **Hash Values (Trivial) :** MD5/SHA1 d'un fichier (change dès qu'un bit est modifié).
+2. **IP Address (Easy) :** Adresses IP ou plages réseau.
+3. **Domain Names (Simple) :** Noms de domaine et sous-domaines.
+4. **Network / Host Artifacts (Annoying) :** Patterns d'URI, clés de registre.
+5. **Tools (Challenging) :** Logiciels utilisés (Cobalt Strike, Mimikatz, backdoors).
+6. **TTPs (Tough!) :** Comportements et modes opératoires (oblige l'attaquant à réinventer toute sa méthode).
+
+### Slide 29 : *Threat Hunting* (Chasse aux menaces)
+- Démarche proactive et structurée menée par des analystes pour rechercher des signes de compromission sans attendre qu'une alerte se déclenche.
+- **Les 4 étapes :**
+  1. *Formuler une hypothèse :* À partir de la CTI, des TTPs ou d'observations internes.
+  2. *Explorer les données :* Fouiller dans les journaux des postes, identités, réseau et cloud.
+  3. *Vérifier les résultats :* Distinguer activité légitime et comportement malveillant.
+  4. *Exploiter les découvertes :* Déclencher une réponse à incident si une menace est trouvée et améliorer les détections.
+- **Important :** Une chasse reste utile même sans découvrir d'attaquant, car elle révèle des données manquantes ou des lacunes de détection (ne rien trouver ne garantit pas l'absence de compromission).
+
+### Slide 30 : Récapitulatif Chapitre 3
+- **Q5 (Script nocturne transférant une archive sur le cloud) :**
+  - *Tactique* = Exfiltration
+  - *Technique* = Transfert vers un service de stockage cloud
+  - *Procédure* = Script exécuté chaque nuit créant et transférant une archive
+- **Q6 :** La CTI permet d'identifier quels groupes utilisent cette méthode pour cibler notre secteur et de fournir des indices (noms de scripts, services cloud utilisés) pour lancer une chasse (*Threat Hunting*) ou créer une règle de détection.
+- **Q7 :** Bloquer une adresse IP est trivial à contourner pour l'attaquant (bas de la pyramide), alors que détecter le comportement d'archivage et d'upload nocturne (TTP, sommet de la pyramide) lui impose un effort majeur pour changer toute sa méthode.
+
+---
+
+## Bluff ou réalité ? (Slides 31 à 37)
+
+### Slide 31-33 : Crédibilité & Impact
+- **Une revendication n'est pas une preuve :** Une fuite annoncée peut être réelle, exagérée, ancienne (données publiques recyclées), mal attribuée ou totalement inventée.
+- **Même fausse, une revendication peut déclencher une vraie crise :**
+  - *Réputation :* Exposition médiatique et perte de confiance.
+  - *Pression :* Inquiétude des clients, collaborateurs et partenaires.
+  - *Coûts :* Mobilisation des équipes d'investigation et de communication de crise.
+- **Have I Been Pwned :** Outil qui distingue les fuites vérifiées des fuites non vérifiées ou fabriquées (pouvant contenir de vraies données provenant d'anciens piratages). Un échantillon authentique ne prouve donc pas à lui seul le piratage annoncé.
+
+### Slide 34-36 : Exemple concret — *GTA VI / CYBERLEEK* (août 2026) & *Copycats*
+- **Les faits :** À partir du 18 août 2026, des vidéos et images attribuées au jeu *GTA VI* circulent sous le nom `CYBERLEEK`, dénonçant la monétisation du jeu avec menaces de nouvelles publications.
+- **Les imitateurs (*Copycats*) :** Plusieurs faux comptes X (Twitter) prétendent être la source et postent de fausses images générées par IA pour gagner en visibilité. Les vidéos authentiques portent d'ailleurs la mention *« CYBERLEEK DOES NOT HAVE TWITTER »*.
+- **Les 5 aspects à investiguer en gestion de crise :**
+  1. *Source et revendication :* Qui contrôle le compte ? Source réelle ou simple relais/copycat ? Cherche-t-il de l'argent ou de la visibilité ?
+  2. *Authenticité des vidéos/preuves :* Images internes réelles, anciennes fuites, montage ou contenu généré par IA ?
+  3. *Investigation du SOC :* Qui avait accès aux fichiers (internes et prestataires) ? Examen des logs de connexions, téléchargements, partages et transferts sortants.
+  4. *Impact et protection :* Quelles données sont exposées (images, code source, secrets techniques) ? Quelles mesures de confinement immédiates prendre ?
+  5. *Coordination et communication :* Associer développement, SOC, direction, communication, juridique et prestataires pour valider un message factuel.
+
+### Slide 37 : Récapitulatif Chapitre 4
+- **Q8 (Journaliste qui appelle suite à un tweet anonyme revendiquant le vol du code source d'un jeu) :**
+  - *Ce que l'on sait :* Deux vidéos circulent publiquement sur X et les médias sont au courant.
+  - *Ce qui reste incertain :* L'authenticité des vidéos, l'identité réelle de l'auteur (source ou *copycat*), et l'existence d'une intrusion réelle.
+  - *Actions immédiates :* Ne pas confirmer de piratage au journaliste (communication factuelle « nous investiguons »), faire authentifier les vidéos par l'équipe de développement, et lancer l'investigation SOC sur les accès au code source avec le juridique et la direction.
+
+---
+
+## ContiLeaks (Slides 38 à 46)
+
+### Slide 38-42 : Le groupe Conti
+- **Qui ?** Organisation cybercriminelle russophone ultra-structurée spécialisée dans le *Ransomware-as-a-Service* (active entre 2020 et 2022), combinant des affiliés rémunérés au pourcentage et des opérateurs salariés.
+- **Mode opératoire :**
+  - *Entrer :* Phishing ciblé, identifiants volés et exploitation de vulnérabilités.
+  - *Progresser :* Vol d'identifiants, élévation de privilèges et déplacements latéraux.
+  - *Extorquer :* Vol de données, chiffrement des systèmes et menace de publication (double extorsion).
+- **Cibles et faits marquants :**
+  - *Janvier 2021 (FatFace, enseigne de mode UK) :* Rançon négociée à 2,65M USD (après une demande initiale de 5M USD) car Conti avait fouillé les documents financiers de l'entreprise et découvert leur police d'assurance cyber de 7,5M GBP.
+  - *Mai 2021 (HSE, service public de santé irlandais) :* Perturbation majeure des soins et vol de données en pleine pandémie de Covid-19.
+  - *Bilan 2021 :* Plus de 400 attaques recensées et au moins 180 millions USD de rançons récoltées.
+
+### Slide 43-45 : La fracture géopolitique et les révélations (`@ContiLeaks`)
+- **Chronologie du déclencheur :**
+  - *24 février 2022 :* La Russie lance l'invasion à grande échelle de l'Ukraine.
+  - *25 février 2022 :* Les dirigeants de Conti publient un message officiel annonçant leur soutien total au gouvernement russe et menaçant de représailles quiconque attaquerait la Russie dans le cyberespace.
+  - *27 février 2022 :* En réaction à cette prise de position politique, un membre/chercheur ukrainien interne à l'organisation fait fuiter publiquement via `@ContiLeaks` plus de **60 000 messages internes** (chats privés Jabber), leurs manuels de formation et le code source de leur *ransomware*.
+  - *Mai-juin 2022 :* Conti abandonne progressivement sa marque et ferme ses infrastructures (ses membres se dispersent dans d'autres groupes).
+- **Ce que les fuites ont révélé (mine d'or pour les défenseurs) :**
+  - *Fonctionnement d'une vraie entreprise :* Hiérarchie claire (managers, codeurs, testeurs, administrateurs système, RH, affiliés), entretiens d'embauche sur des sites classiques (parfois à l'insu des développeurs), horaires fixes, salaires, primes, congés payés, sanctions en cas de retard et élection de « l'employé du mois ».
+  - *Départements spécialisés :* Équipe R&D (écriture de malwares), équipe *Reverse Engineering* (tests contre les antivirus/EDR pour les contourner), équipe *OSINT* (analyse financière des victimes avant de fixer la rançon), et équipe de négociateurs.
+  - *Procédures techniques exactes :* Guides détaillés enseignés aux juniors (utilisation de Cobalt Strike, scripts de reconnaissance Active Directory, désactivation des sauvegardes, exfiltration).
+
+### Slide 46 : Récapitulatif Chapitre 5
+- **Q9 (Analystes CTI : quels éléments divulgués aident à défendre l'entreprise et comment les utiliser ?) :**
+  - Les **manuels opérationnels et procédures techniques** (commandes Active Directory, outils comme Cobalt Strike, techniques de désactivation des backups) permettent aux ingénieurs en détection de créer des règles précises dans le SIEM/EDR et de lancer des campagnes de *Threat Hunting*.
+  - Le **code source du ransomware** permet d'améliorer les signatures antivirus/EDR (règles YARA) et de comprendre les failles du chiffrement.
+  - Les **infrastructures et adresses de cryptomonnaies** permettent d'alimenter les listes de blocage (IoCs) et de suivre les flux financiers.
+
+:::

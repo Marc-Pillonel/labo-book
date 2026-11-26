@@ -1,0 +1,115 @@
+---
+title: "Interventions"
+subtitle: "Intervenants externes et vocabulaire centralisé"
+lang: fr
+---
+
+Cette page regroupe les interventions de professionnels invités dans le cours et
+le vocabulaire qui en est issu. Le vocabulaire est centralisé ici pour toutes les
+interventions ; chaque terme indique l'intervention d'où il provient et les termes
+auxquels il se rattache.
+
+## Interventions
+
+| Date | Intervenant | Sujet | Rédaction | Notes brutes |
+|---|---|---|---|---|
+| 2 octobre 2026 | Pascal Linder (1), chargé de sécurité HE-Arc | Étude de cas 2022 : l'attaque de l'école HE-Arc | [Ouvrir](Linder1/activite-Linder-1.qmd) | — |
+| 13 novembre 2026 | Pascal Linder (2), chargé de sécurité HE-Arc | Du SIEM au SOC : comment la HE-Arc a externalisé sa détection | [Ouvrir](Linder2/activite-Linder-2.qmd) | [Notes](Linder2/resume.qmd) |
+| 13 novembre 2026 | Fabienne Roth (1), responsable SOC chez Roche | Anatomie d'un SOC : mission, menaces, réponse à incident | [Ouvrir](Roth1/activite-Roth-1.qmd) | [Notes](Roth1/resume.qmd) |
+
+Les deux interventions du 13 novembre se suivent et se répondent : Pascal Linder
+explique pourquoi une école de 1,5 EPT sécurité a dû acheter un SOC, Fabienne Roth
+montre ce qu'est un SOC vu de l'intérieur d'une entreprise de 100 000 employés.
+
+## Vocabulaire {#vocabulaire}
+
+**Sources** : **L1** = Linder 1, **L2** = Linder 2, **R1** = Roth 1. La colonne
+*Relations* renvoie aux termes voisins du tableau.
+
+### Organisation et rôles
+
+| Terme | Définition | Relations | Source |
+|---|---|---|---|
+| **SOC** | *Security Operations Center*. Équipe d'analystes, processus et outils qui surveillent en permanence (24/7) le système d'information pour détecter, analyser et répondre aux incidents. Le « QG » ou la « tour de contrôle » de la sécurité | Repose sur trois piliers : humains et IA, processus, technologie. S'appuie sur le SIEM, l'EDR, le SOAR. Peut être interne ou externalisé (MDR) | L1, L2, R1 |
+| **SOC collaboratif** | Mode d'externalisation où le prestataire informe d'abord le client, puis agit lui-même (isoler un poste, réinitialiser un mot de passe) si personne ne répond | Intermédiaire entre « SOC qui informe » et « SOC entièrement géré » | L2 |
+| **MDR** | *Managed Detection and Response*. Service externalisé de détection et de réponse, fourni par un éditeur (ex. Sophos) | Forme commerciale du SOC externalisé | L2 |
+| **CIRT / CSIRT** | *(Computer) Security Incident Response Team*. Équipe chargée de l'intervention lourde : investigation numérique, éradication, pilotage du rétablissement | Orchestrée par le SOC lors d'un incident majeur | R1 |
+| **CISO** | *Chief Information Security Officer*. Responsable de la cybersécurité de l'entreprise, premier niveau d'escalade du SOC pour un incident à impact (ex. ransomware) | Désigné dans la matrice d'escalade | R1 |
+| **SOC Manager** | Responsable de l'équipe SOC : équipe, budget, stratégie, relations avec la direction et les autres départements (juridique, RH) | Encadre les analystes N1 à N3 | R1 |
+| **Analyste SOC N1 / N2 / N3** | N1 : triage des alertes, application des playbooks, escalade. N2 : investigation, forensique, pilotage du confinement. N3 : experts, threat hunting, attaques complexes (APT) | Escalade N1 → N2 → N3 ; s'appuient sur les playbooks | R1 |
+| **Detection Engineer** | Ingénieur qui conçoit, code, teste et maintient les règles de détection du SIEM et de l'EDR | Transforme la CTI et les TTP en règles | R1 |
+| **Threat Intelligence Analyst** | Analyste qui suit l'écosystème des attaquants et fournit du contexte stratégique et technique au SOC | Produit la CTI | R1 |
+| **EPT** | Emploi à plein temps. 1,5 EPT = une personne et demie à 100 %. La HE-Arc dispose de 1,5 EPT pour la sécurité | Mesure de l'effectif, à mettre en regard du volume d'alertes | L2 |
+| **NCSC / OFCS** | *National Cyber Security Centre*. Centre national pour la cybersécurité suisse, devenu en 2024 l'Office fédéral de la cybersécurité (OFCS). Point de contact et d'annonce des cyberattaques | Destinataire des annonces d'incident ; levier de la triple extorsion | L1, R1 |
+| **SWITCH-CERT** | Équipe de réponse aux incidents du réseau académique suisse, partenaire de la HE-Arc pendant la crise de 2022 | Partenaire externe de la cellule de crise | L1 |
+
+### Outils et technologies
+
+| Terme | Définition | Relations | Source |
+|---|---|---|---|
+| **SIEM** | *Security Information and Event Management*. Dépôt (*repository*) centralisé des journaux de multiples sources, qui corrèle les événements et génère des alertes selon des règles | Socle du SOC. Seul, il produit des alertes que quelqu'un doit qualifier : c'est la limite vécue par la HE-Arc | L2, R1 |
+| **EDR / XDR** | *Endpoint / Extended Detection and Response*. Agent sur les postes et serveurs qui surveille les comportements suspects et peut isoler une machine à distance. Le XDR étend la corrélation au réseau, au cloud et aux identités | Outil de confinement principal ; alimente le SIEM | L1, L2, R1 |
+| **SOAR** | *Security Orchestration, Automation and Response*. Automatise les étapes répétitives d'un playbook (récupération d'un mail, sandbox, enrichissement, blocage) | Exécute les playbooks ; réduit l'alert fatigue | R1 |
+| **TIP** | *Threat Intelligence Platform*. Plateforme qui centralise les informations sur les menaces, groupes et IoC | Support de la CTI | R1 |
+| **MFA** | *Multi-Factor Authentication*. Authentification exigeant plusieurs facteurs de preuve indépendants | Mesure corrective clé après 2022 ; limite l'usage d'identifiants volés | L1, L2 |
+| **PIM** | *Privileged Identity Management*. Gère le cycle de vie des identités à privilèges : création, élévation, expiration | Complète le PAM ; protège les comptes à privilèges | L1, L2 |
+| **PAM** | *Privileged Access Management*. Passage obligé des administrateurs vers les serveurs critiques, avec traçabilité et enregistrement des sessions | Répond à l'escalade de privilèges | L1 |
+| **Micro-segmentation** | Cloisonnement des serveurs par pare-feu : deux serveurs ne communiquent que s'ils partagent une application | Limite le mouvement latéral et le blast radius | L2 |
+| **Cisco ISE** | Solution de contrôle d'accès réseau utilisée par la HE-Arc pour séparer les réseaux | Source de logs intégrée au SOC | L2 |
+| **Cisco Umbrella** | Filtre DNS (aujourd'hui Cisco Secure Client) déployé après l'attaque | Source de logs intégrée au SOC | L1, L2 |
+| **SaaS / on-premise** | Logiciel fourni comme service dans le cloud / hébergé dans l'infrastructure propre | Arbitrage de la HE-Arc : messagerie en SaaS, données critiques on-premise | L1, L2 |
+| **Microsoft Sentinel** | SIEM cloud de Microsoft, facturé à l'ingestion, à la rétention et à la recherche des logs | Contre-exemple de coût dans l'appel d'offres | L2 |
+
+### Concepts de détection et de réponse
+
+| Terme | Définition | Relations | Source |
+|---|---|---|---|
+| **Assume Breach** | Principe selon lequel l'attaquant est déjà présent, ou finira par contourner les défenses ; la prévention ne peut jamais être parfaite | Justifie l'existence du SOC et la réduction du dwell time | R1 |
+| **Dwell Time** | Temps entre l'entrée de l'intrus et sa détection. À la HE-Arc en 2022 : 22 jours | Mesuré en moyenne par le MTTD | L1, R1 |
+| **Blast Radius** | Rayon d'impact d'un incident ; le limiter consiste à isoler la menace au plus vite | Objectif du confinement ; réduit par la micro-segmentation | R1 |
+| **Faux positif / vrai positif** | Alerte déclenchée sans menace réelle / alerte correspondant à une vraie menace | Le tri entre les deux est le travail du N1 ; un taux de faux positifs élevé crée l'alert fatigue | L2, R1 |
+| **Alert Fatigue** | Lassitude des analystes face à un volume d'alertes trop élevé, avec le risque de manquer une vraie attaque | Cause de l'abandon du SIEM seul à la HE-Arc (30 à 40 alertes par jour) | L2, R1 |
+| **Playbook** | Procédure opérationnelle pas à pas pour un type d'incident (ex. phishing) | Appliqué par le N1, automatisé par le SOAR | R1 |
+| **Fiche réflexe** | Fiche courte qui indique quelle équipe fait quoi en cas de cyberattaque, issue d'un exercice de crise | Version « gestion de crise » du playbook | L2 |
+| **Matrice d'escalade** | Règles qui définissent quand et qui avertir au niveau supérieur, y compris les exigences légales | Relie le SOC au CISO, à la direction et au juridique | R1 |
+| **Réponse à incident (NIST)** | Cycle en six phases : préparation, détection et analyse, confinement, éradication, rétablissement, retour d'expérience | Cadre du travail du SOC et du CSIRT | R1 |
+| **MTTD / MTTA / MTTR** | Temps moyens pour détecter, pour prendre en charge, pour répondre ou remédier | KPI du SOC ; le MTTD mesure le dwell time | R1 |
+| **Threat Hunting** | Recherche proactive de compromissions sans attendre une alerte, en quatre étapes : hypothèse, exploration, vérification, exploitation | Nourri par la CTI et les TTP ; fait par le N3 | R1 |
+| **CTI** | *Cyber Threat Intelligence*. Collecte et analyse des informations sur les menaces : qui nous menace, comment, que chercher | Alimente le threat hunting et les règles de détection | R1 |
+| **IoC** | *Indicator of Compromise*. Trace technique d'une compromission (hash, IP, domaine…) | Bas de la Pyramid of Pain | R1 |
+| **TTP** | *Tactics, Techniques and Procedures*. Tactique = pourquoi (l'objectif), technique = comment, procédure = l'exécution propre à un groupe | Sommet de la Pyramid of Pain ; catalogués par MITRE ATT&CK | R1 |
+| **MITRE ATT&CK** | Base de connaissances publique des TTP réelles des attaquants | Langage commun pour la détection et le threat hunting | R1 |
+| **Pyramid of Pain** | Modèle de D. J. Bianco (2013) : plus l'indicateur bloqué est haut (hash → IP → domaine → artefacts → outils → TTP), plus le contournement coûte à l'attaquant | Hiérarchise IoC et TTP | R1 |
+| **Mouvement latéral / élévation de privilèges** | Déplacement de l'attaquant d'une machine à l'autre / obtention de droits plus élevés, idéalement administrateur | Premiers objectifs de l'intrus ; contrés par la segmentation, le PAM et le PIM | L1, R1 |
+| **Compte à privilèges** | Compte disposant de droits élevés ; sa compromission donne un accès transversal | Cible de l'élévation de privilèges ; protégé par PIM et PAM | L1 |
+| **Priorité de mise en place de service** | Ordre de rétablissement des services, arbitré entre criticité métier et dépendance technique | Phase de rétablissement | L1 |
+| **Règle 3-2-1** | Trois copies des données, sur deux supports différents, dont une hors site | Condition d'un rétablissement sain | L1 |
+
+### Menaces et acteurs
+
+| Terme | Définition | Relations | Source |
+|---|---|---|---|
+| **Attaque par opportunité** | Attaque sans cible précise, qui profite d'une faille exposée ; typique des bots et scans massifs | Cas de la HE-Arc en 2022 ; intérêt le plus faible dans la typologie | L1, L2, R1 |
+| **Menace interne (*Insider Threat*)** | Risque provoqué par une personne disposant d'accès légitimes : malveillance, négligence, compte compromis ou noyautage | Demande une surveillance encadrée par le juridique | R1 |
+| **Noyautage** | Introduction volontaire d'agents dans une organisation (ex. faux travailleurs nord-coréens) | Forme de menace interne liée aux APT | R1 |
+| **Supply Chain Attack** | Attaque par rebond via un sous-traitant ou une dépendance logicielle de confiance | Une des raisons de l'Assume Breach | R1 |
+| **Script Kiddie / hacktiviste** | Attaquant isolé en quête de notoriété / attaquant motivé par une cause idéologique | Intérêt moyen dans la typologie | R1 |
+| **RaaS** | *Ransomware-as-a-Service*. Opérateurs qui développent le ransomware (environ 20 % des gains) et affiliés qui l'utilisent (environ 80 %) | Modèle de Conti ; pratique la triple extorsion | L1, R1 |
+| **Triple extorsion** | Chiffrement, puis menace de publication des données volées, puis menace de dénoncer la victime aux autorités | Exploite les obligations légales d'annonce | R1 |
+| **APT** | *Advanced Persistent Threat*. Groupe étatique, furtif et persistant, voué à l'espionnage ou au sabotage. Chaque éditeur le nomme différemment (APT28 = Fancy Bear = Forest Blizzard) | Intérêt le plus élevé ; identifié par ses TTP | R1 |
+| **Zero-Day** | Vulnérabilité exploitée avant qu'un correctif existe | Ne se prévient pas, se détecte seulement | R1 |
+| **Infostealer** | Malware qui vole les identifiants et les données du navigateur | Vecteur de la compromission de compte (identifiants revendus sur le Dark Web) | R1 |
+| **Shadow IT** | Usage d'outils ou de contournements non validés par l'informatique | Forme de négligence interne | R1 |
+| **Eternity Team** | Nom sous lequel le groupe à l'origine de l'attaque de la HE-Arc a été cité, sans attribution confirmée | Modèle malware-as-a-service | L1 |
+| **Copycat** | Imitateur qui revendique une attaque qu'il n'a pas commise pour gagner en visibilité | Raison de vérifier toute revendication (« bluff ou réalité ») | R1 |
+| **Conti / ContiLeaks** | Groupe RaaS russophone (2020-2022) ; ContiLeaks désigne la fuite de 60 000 messages internes, de manuels et du code source en février 2022 | Cas d'école de CTI | R1 |
+
+### Démarche et amélioration
+
+| Terme | Définition | Relations | Source |
+|---|---|---|---|
+| **Marché public (appel d'offres)** | Procédure obligatoire pour une entité publique au-delà d'un seuil financier : cahier des charges pondéré, attribution au soumissionnaire qui obtient le plus de points | Cadre de l'acquisition du SOC de la HE-Arc | L2 |
+| **Cahier des charges pondéré** | Liste des besoins et contraintes à laquelle on attribue un poids, qui sert à noter les offres | Base de l'adjudication | L2 |
+| **Amélioration continue** | Cycle sans début ni fin : planifier, mettre en place, tester, corriger | Inclut pentests, audits, exercices et débriefings | L2 |
+| **Pentest** | Test d'intrusion informatique (interne, externe) ou physique (ex. faux réparateur à l'accueil) | Outil de l'amélioration continue | L1, L2 |
+| **Débriefing / retour d'expérience** | Analyse après incident de ce qui a fonctionné ou non, et mise à jour des détections et procédures | Dernière phase de la réponse à incident | L1, L2, R1 |

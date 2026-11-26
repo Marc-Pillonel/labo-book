@@ -26,7 +26,11 @@ Le cahier est structuré par **chapitres**, chacun contenant les **activités** 
 | Chapitre 2 | 11 | Schéma général conception et opération de la sécurité | [Ouvrir](labos/chapitre-02/activite-11.qmd) |
 | Chapitre 3 | 12 | Appliquer la méthode MCSR sur un cas pratique | [Ouvrir](labos/chapitre-03/activite-12.qmd) |
 | Chapitre 4 | - | Centralisation des logs : architecture cible | [Ouvrir](labos/chapitre-04/intervenant-2.qmd) |
-| Interventions | - | Étude de cas 2022 — L'attaque de l'école HE-Arc | [Ouvrir](labos/intervention/intervenant-1.qmd) |
+| Chapitre 5 | 13 | Playbook et DRP du stack d'observabilité | [Ouvrir](labos/chapitre-05/activite-13.qmd) |
+| Interventions | - | Page mère et vocabulaire centralisé | [Ouvrir](labos/intervention/index.qmd) |
+| Interventions | - | Linder 1 — Étude de cas 2022 : l'attaque de l'école HE-Arc | [Ouvrir](labos/intervention/Linder1/activite-Linder-1.qmd) |
+| Interventions | - | Linder 2 — Du SIEM au SOC | [Ouvrir](labos/intervention/Linder2/activite-Linder-2.qmd) |
+| Interventions | - | Roth 1 — Anatomie d'un SOC | [Ouvrir](labos/intervention/Roth1/activite-Roth-1.qmd) |
 
 Chaque activité suit la même structure :
 
